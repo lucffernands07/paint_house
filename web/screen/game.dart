@@ -38,8 +38,8 @@ class _GameScreenState extends State<GameScreen> {
 
   List<List<int>> _obterMatrizFase(int numeroFase) {
     final mapa = widget.blocoFases == 2
-        ? Fases11a20.obterFase(numeroFase, linhas: linhas, colunas: colunas)
-        : Fases1a10.obterFase(numeroFase, linhas: linhas, colunas: colunas);
+        ? GeradorFase11a20.obterFase(numeroFase, linhas: linhas, colunas: colunas)
+        : GeradorFase1a10.obterFase(numeroFase, linhas: linhas, colunas: colunas);
 
     return List.generate(
       linhas,
@@ -51,7 +51,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _carregarFase(int numeroFase) {
-    final totalFases = widget.blocoFases == 2 ? 10 : 10;
+    const totalFases = 10;
     final faseValida = ((numeroFase - 1) % totalFases) + 1;
     final novaGrade = _obterMatrizFase(faseValida);
 
