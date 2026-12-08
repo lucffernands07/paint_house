@@ -2,34 +2,6 @@ import 'package:flutter/material.dart';
 import 'config.dart';
 import 'game.dart';
 
-class _CapituloItem {
-  final int num;
-  final String titulo;
-  final Color cor;
-  final String badge;
-
-  const _CapituloItem({
-    required this.num,
-    required this.titulo,
-    required this.cor,
-    required this.badge,
-  });
-}
-
-class _BlocoItem {
-  final int idx;
-  final String titulo;
-  final String sub;
-  final IconData icone;
-
-  const _BlocoItem({
-    required this.idx,
-    required this.titulo,
-    required this.sub,
-    required this.icone,
-  });
-}
-
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
 
@@ -39,54 +11,15 @@ class MenuScreen extends StatefulWidget {
 
 class _MenuScreenState extends State<MenuScreen> {
   int capituloSelecionado = 1;
-  int blocoSelecionado = 0;
-
-  final List<_CapituloItem> capitulos = const [
-    _CapituloItem(
-      num: 1,
-      titulo: 'Bairro • Manhã',
-      cor: Color(0xFFFFB300),
-      badge: 'CAP 01',
-    ),
-    _CapituloItem(
-      num: 2,
-      titulo: 'Cidade • Manhã',
-      cor: Color(0xFF29B6F6),
-      badge: 'CAP 02',
-    ),
-    _CapituloItem(
-      num: 3,
-      titulo: 'Cidade • Noite',
-      cor: Color(0xFF3949AB),
-      badge: 'CAP 03',
-    ),
-  ];
-
-  final List<_BlocoItem> blocos = const [
-    _BlocoItem(
-      idx: 0,
-      titulo: 'FASES 1–10',
-      sub: 'Porta + Janela',
-      icone: Icons.window,
-    ),
-    _BlocoItem(
-      idx: 1,
-      titulo: 'FASES 11–20',
-      sub: '+ Ralo na base',
-      icone: Icons.grid_4x4,
-    ),
-  ];
+  int blocoSelecionado = 1;
 
   @override
   Widget build(BuildContext context) {
-    final capAtual = capitulos[capituloSelecionado - 1];
-    final corTema = capAtual.cor;
-
     return Scaffold(
-      backgroundColor: const Color(0xFF1B1F2A),
+      backgroundColor: const Color(0xFF141824),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -96,214 +29,157 @@ class _MenuScreenState extends State<MenuScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: corTema.withOpacity(0.18),
+                      color: const Color(0xFF23293B),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: corTema.withOpacity(0.6)),
+                      border: Border.all(color: const Color(0xFFF5B800)),
                     ),
                     child: Text(
-                      capAtual.badge,
-                      style: TextStyle(
-                        color: corTema,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
+                      'CAP 0$capituloSelecionado',
+                      style: const TextStyle(
+                        color: Color(0xFFF5B800),
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
-                  IconButton.filledTonal(
+                  IconButton(
                     onPressed: () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => const ConfigScreen()),
                       );
                     },
-                    icon: const Icon(Icons.settings_rounded),
+                    icon: const Icon(Icons.settings, color: Colors.white),
                   ),
                 ],
               ),
               const Spacer(),
               Center(
-                child: Column(
-                  children: [
-                    Container(
-                      width: 86,
-                      height: 86,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [corTema, corTema.withOpacity(0.7)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(26),
-                        boxShadow: [
-                          BoxShadow(
-                            color: corTema.withOpacity(0.35),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
+                child: Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF5B800),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x66F5B800),
+                        blurRadius: 24,
+                        spreadRadius: 2,
                       ),
-                      child: const Icon(
-                        Icons.format_paint_rounded,
-                        size: 46,
-                        color: Color(0xFF14171F),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'PAINT HOUSE',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Deslize e cubra toda a parede',
-                      style: TextStyle(color: Colors.white70, fontSize: 14),
-                    ),
-                  ],
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.format_paint,
+                    size: 46,
+                    color: Color(0xFF141824),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Text(
+                'PAINT HOUSE',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 32,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.5,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Deslize e cubra toda a parede',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Color(0xFFA0A8C0),
+                  fontSize: 15,
                 ),
               ),
               const Spacer(),
               const Text(
                 'CENÁRIO',
                 style: TextStyle(
-                  color: Colors.white60,
+                  color: Color(0xFFA0A8C0),
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.bold,
                   letterSpacing: 1.2,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Row(
-                children: capitulos.map((cap) {
-                  final selecionado = cap.num == capituloSelecionado;
-                  final c = cap.cor;
-                  return Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(right: cap.num == 3 ? 0 : 8),
-                      child: GestureDetector(
-                        onTap: () => setState(() => capituloSelecionado = cap.num),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                          decoration: BoxDecoration(
-                            color: selecionado ? c : const Color(0xFF262C3D),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: selecionado ? Colors.white : Colors.white12,
-                              width: selecionado ? 2 : 1,
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              Text(
-                                'CAP ${cap.num}',
-                                style: TextStyle(
-                                  color: selecionado ? const Color(0xFF14171F) : Colors.white,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                cap.titulo.split(' • ').last,
-                                style: TextStyle(
-                                  color: selecionado
-                                      ? const Color(0xFF14171F).withOpacity(0.85)
-                                      : Colors.white60,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                children: [
+                  Expanded(
+                    child: _cardSelecao(
+                      titulo: 'CAP 1',
+                      subtitulo: 'Manhã',
+                      selecionado: capituloSelecionado == 1,
+                      onTap: () => setState(() => capituloSelecionado = 1),
                     ),
-                  );
-                }).toList(),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _cardSelecao(
+                      titulo: 'CAP 2',
+                      subtitulo: 'Manhã',
+                      selecionado: capituloSelecionado == 2,
+                      onTap: () => setState(() => capituloSelecionado = 2),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _cardSelecao(
+                      titulo: 'CAP 3',
+                      subtitulo: 'Noite',
+                      selecionado: capituloSelecionado == 3,
+                      onTap: () => setState(() => capituloSelecionado = 3),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               const Text(
                 'BLOCO DE FASES',
                 style: TextStyle(
-                  color: Colors.white60,
+                  color: Color(0xFFA0A8C0),
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.bold,
                   letterSpacing: 1.2,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Row(
-                children: blocos.map((b) {
-                  final selecionado = b.idx == blocoSelecionado;
-                  return Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(right: b.idx == 0 ? 10 : 0),
-                      child: GestureDetector(
-                        onTap: () => setState(() => blocoSelecionado = b.idx),
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: selecionado ? const Color(0xFF2F374D) : const Color(0xFF262C3D),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: selecionado ? corTema : Colors.white12,
-                              width: selecionado ? 2 : 1,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                b.icone,
-                                color: selecionado ? corTema : Colors.white70,
-                                size: 22,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      b.titulo,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                    Text(
-                                      b.sub,
-                                      style: const TextStyle(
-                                        color: Colors.white60,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                children: [
+                  Expanded(
+                    child: _cardBloco(
+                      icone: Icons.grid_view_rounded,
+                      titulo: 'FASES 1–10',
+                      subtitulo: 'Porta + Janela',
+                      selecionado: blocoSelecionado == 1,
+                      onTap: () => setState(() => blocoSelecionado = 1),
                     ),
-                  );
-                }).toList(),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _cardBloco(
+                      icone: Icons.tag,
+                      titulo: 'FASES 11–20',
+                      subtitulo: '+ Ralo na base',
+                      selecionado: blocoSelecionado == 2,
+                      onTap: () => setState(() => blocoSelecionado = 2),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 24),
               SizedBox(
-                height: 58,
+                height: 56,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: corTema,
-                    foregroundColor: const Color(0xFF14171F),
+                    backgroundColor: const Color(0xFFF5B800),
+                    foregroundColor: const Color(0xFF141824),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    elevation: 6,
                   ),
                   onPressed: () {
                     Navigator.push(
@@ -311,7 +187,7 @@ class _MenuScreenState extends State<MenuScreen> {
                       MaterialPageRoute(
                         builder: (_) => GameScreen(
                           capitulo: capituloSelecionado,
-                          blocoInicial: blocoSelecionado,
+                          blocoFases: blocoSelecionado,
                         ),
                       ),
                     );
@@ -319,14 +195,14 @@ class _MenuScreenState extends State<MenuScreen> {
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.play_arrow_rounded, size: 28),
+                      Icon(Icons.play_arrow, size: 24),
                       SizedBox(width: 6),
                       Text(
                         'JOGAR',
                         style: TextStyle(
-                          fontSize: 19,
+                          fontSize: 17,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1.2,
+                          letterSpacing: 1.1,
                         ),
                       ),
                     ],
@@ -335,6 +211,105 @@ class _MenuScreenState extends State<MenuScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cardSelecao({
+    required String titulo,
+    required String subtitulo,
+    required bool selecionado,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+        decoration: BoxDecoration(
+          color: selecionado ? const Color(0xFFF5B800) : const Color(0xFF1F2536),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selecionado ? const Color(0xFFF5B800) : const Color(0xFF2D354C),
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(
+              titulo,
+              style: TextStyle(
+                color: selecionado ? const Color(0xFF141824) : Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 15,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitulo,
+              style: TextStyle(
+                color: selecionado ? const Color(0xFF2B2610) : const Color(0xFFA0A8C0),
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _cardBloco({
+    required IconData icone,
+    required String titulo,
+    required String subtitulo,
+    required bool selecionado,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1F2536),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selecionado ? const Color(0xFFF5B800) : const Color(0xFF2D354C),
+            width: selecionado ? 1.8 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icone,
+              color: selecionado ? const Color(0xFFF5B800) : const Color(0xFFA0A8C0),
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titulo,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitulo,
+                    style: const TextStyle(
+                      color: Color(0xFFA0A8C0),
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
