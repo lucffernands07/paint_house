@@ -42,10 +42,38 @@ class GeradorFase1a10 {
   static const int linhas = 7;
   static const int colunas = 6;
 
+  static const Map<int, List<ObstaculoGrade>> _layoutsGarantidos = {
+    1: [
+      ObstaculoGrade(tipo: TipoObstaculo.madeira, linha: 1, coluna: 0, largura: 2, altura: 1),
+      ObstaculoGrade(tipo: TipoObstaculo.janela, linha: 2, coluna: 5, largura: 1, altura: 2),
+      ObstaculoGrade(tipo: TipoObstaculo.jardineira, linha: 5, coluna: 1, largura: 2, altura: 1),
+    ],
+    2: [
+      ObstaculoGrade(tipo: TipoObstaculo.janela, linha: 1, coluna: 0, largura: 1, altura: 2),
+      ObstaculoGrade(tipo: TipoObstaculo.madeira, linha: 3, coluna: 4, largura: 2, altura: 1),
+      ObstaculoGrade(tipo: TipoObstaculo.jardineira, linha: 5, coluna: 3, largura: 2, altura: 1),
+    ],
+    3: [
+      ObstaculoGrade(tipo: TipoObstaculo.madeira, linha: 1, coluna: 4, largura: 2, altura: 1),
+      ObstaculoGrade(tipo: TipoObstaculo.jardineira, linha: 3, coluna: 0, largura: 2, altura: 1),
+      ObstaculoGrade(tipo: TipoObstaculo.janela, linha: 4, coluna: 5, largura: 1, altura: 2),
+    ],
+    4: [
+      ObstaculoGrade(tipo: TipoObstaculo.janela, linha: 2, coluna: 0, largura: 1, altura: 2),
+      ObstaculoGrade(tipo: TipoObstaculo.jardineira, linha: 2, coluna: 4, largura: 2, altura: 1),
+      ObstaculoGrade(tipo: TipoObstaculo.madeira, linha: 5, coluna: 0, largura: 2, altura: 1),
+    ],
+    5: [
+      ObstaculoGrade(tipo: TipoObstaculo.madeira, linha: 1, coluna: 0, largura: 2, altura: 1),
+      ObstaculoGrade(tipo: TipoObstaculo.janela, linha: 3, coluna: 5, largura: 1, altura: 2),
+      ObstaculoGrade(tipo: TipoObstaculo.jardineira, linha: 5, coluna: 4, largura: 2, altura: 1),
+    ],
+  };
+
   static FaseGerada gerar({required int numeroFase, required int capitulo}) {
     final faseClamp = numeroFase.clamp(1, 10);
 
-    for (int tentativa = 0; tentativa < 120; tentativa++) {
+    for (int tentativa = 0; tentativa < 100; tentativa++) {
       final rng = Random(capitulo * 1000 + faseClamp * 31 + tentativa);
       final bloqueado = List.generate(linhas, (_) => List.filled(colunas, false));
       final obstaculos = <ObstaculoGrade>[];
@@ -68,36 +96,48 @@ class GeradorFase1a10 {
         }
       }
 
-      // Janela vertical (2x1)
-      const janH = 2;
-      const janW = 1;
-      final janRow = 1 + rng.nextInt(2);
-      final janCol = 3 + rng.nextInt(2);
-      if (podeColocar(janRow, janCol, janH, janW)) {
-        marcar(janRow, janCol, janH, janW);
-        obstaculos.add(
-          ObstaculoGrade(
-            tipo: TipoObstaculo.janela,
-            linha: janRow,
-            coluna: janCol,
-            largura: janW,
-            altura: janH,
-          ),
-        );
+      // Obstáculo colado na borda esquerda ou direita (evitando (0,0) e (linhas-1, colunas-1))
+      final ladoEsquerdo = rng.nextBool();
+      final rBorda = 1 + rng.nextInt(linhas - 3);
+      if (ladoEsquerdo) {
+        if (podeColocar(rBorda, 0, 1, 2)) {
+          marcar(rBorda, 0, 1, 2);
+          obstaculos.add(
+            ObstaculoGrade(
+              tipo: TipoObstaculo.madeira,
+              linha: rBorda,
+              coluna: 0,
+              largura: 2,
+              altura: 1,
+            ),
+          );
+        }
+      } else {
+        if (podeColocar(rBorda, colunas - 1, 2, 1)) {
+          marcar(rBorda, colunas - 1, 2, 1);
+          obstaculos.add(
+            ObstaculoGrade(
+              tipo: TipoObstaculo.janela,
+              linha: rBorda,
+              coluna: colunas - 1,
+              largura: 1,
+              altura: 2,
+            ),
+          );
+        }
       }
 
-      // 1 jardineira ou viga de madeira (mantendo espaços largos para deslizar)
-      final w = 2;
-      final r = 3 + rng.nextInt(2);
-      final c = 1 + rng.nextInt(2);
-      if (podeColocar(r, c, 1, w)) {
-        marcar(r, c, 1, w);
+      // Jardineira ou madeira na parte inferior encostada em um dos lados
+      final rBase = linhas - 2;
+      final cBase = rng.nextBool() ? 0 : (colunas - 2);
+      if (podeColocar(rBase, cBase, 1, 2)) {
+        marcar(rBase, cBase, 1, 2);
         obstaculos.add(
           ObstaculoGrade(
             tipo: TipoObstaculo.jardineira,
-            linha: r,
-            coluna: c,
-            largura: w,
+            linha: rBase,
+            coluna: cBase,
+            largura: 2,
             altura: 1,
           ),
         );
@@ -105,9 +145,7 @@ class GeradorFase1a10 {
 
       const startR = 0;
       const startC = 0;
-      if (bloqueado[startR][startC]) continue;
-
-      if (_podeConcluir100(bloqueado, startR, startC)) {
+      if (!bloqueado[startR][startC] && _podeConcluir100(bloqueado, startR, startC)) {
         return FaseGerada(
           numeroFase: faseClamp,
           capitulo: capitulo,
@@ -120,18 +158,15 @@ class GeradorFase1a10 {
       }
     }
 
-    // Fallback garantido 100% concluível
-    return const FaseGerada(
-      numeroFase: 1,
-      capitulo: 1,
+    final chaveFallback = ((faseClamp - 1) % _layoutsGarantidos.length) + 1;
+    return FaseGerada(
+      numeroFase: faseClamp,
+      capitulo: capitulo,
       linhas: linhas,
       colunas: colunas,
       inicioLinha: 0,
       inicioColuna: 0,
-      obstaculos: [
-        ObstaculoGrade(tipo: TipoObstaculo.janela, linha: 1, coluna: 4, largura: 1, altura: 2),
-        ObstaculoGrade(tipo: TipoObstaculo.jardineira, linha: 4, coluna: 2, largura: 2, altura: 1),
-      ],
+      obstaculos: _layoutsGarantidos[chaveFallback] ?? _layoutsGarantidos[1]!,
     );
   }
 
@@ -174,19 +209,19 @@ class GeradorFase1a10 {
     pintado[sr][sc] = true;
 
     const dirs = [
-      (-1, 0),
       (1, 0),
-      (0, -1),
       (0, 1),
+      (-1, 0),
+      (0, -1),
     ];
 
     final visitadosEstado = <String>{};
-    int passosBusca = 0;
+    int passos = 0;
 
     bool dfs(int r, int c, int pintadasAtual) {
       if (pintadasAtual == totalLivres) return true;
-      passosBusca++;
-      if (passosBusca > 8000) return false;
+      passos++;
+      if (passos > 4000) return false;
 
       final chave = '$r,$c,$pintadasAtual';
       if (visitadosEstado.contains(chave)) return false;
@@ -210,10 +245,8 @@ class GeradorFase1a10 {
           }
         }
 
-        if (nr != r || nc != c) {
-          if (dfs(nr, nc, pintadasAtual + marcadasAgora.length)) {
-            return true;
-          }
+        if ((nr != r || nc != c) && dfs(nr, nc, pintadasAtual + marcadasAgora.length)) {
+          return true;
         }
 
         for (final (pr, pc) in marcadasAgora) {
