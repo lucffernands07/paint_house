@@ -62,7 +62,6 @@ class GeradorFase1a10 {
       const startR = 0;
       const startC = 0;
 
-      // Escolhe ponto final onde o pincel termina a fase
       int curR = 1 + rng.nextInt(linhas - 2);
       int curC = 1 + rng.nextInt(colunas - 2);
       visitado[curR][curC] = true;
@@ -88,7 +87,6 @@ class GeradorFase1a10 {
 
         if (caminhoTemp.isEmpty) continue;
 
-        // Célula logo à frente de (nextR, nextC) vira batente/obstáculo para parar o deslize
         final obsR = nextR + dr;
         final obsC = nextC + dc;
         if (obsR >= 0 && obsC >= 0 && obsR < linhas && obsC < colunas) {
@@ -115,8 +113,7 @@ class GeradorFase1a10 {
         passosValidos++;
       }
 
-      // Garante que todas as células livres restantes sejam alcançáveis a partir de (0,0)
-      if (!bloqueado[startR][startC] && _todasLivresAlcancaveis(bloqueado, startR, startC)) {
+      if (!bloqueado[startR][startC] && _existeCaminhoCompleto(bloqueado, startR, startC)) {
         return FaseGerada(
           numeroFase: faseClamp,
           capitulo: capitulo,
@@ -129,7 +126,6 @@ class GeradorFase1a10 {
       }
     }
 
-    // Fallback limpo e 100% alcançável a partir de (0, 0)
     return const FaseGerada(
       numeroFase: 1,
       capitulo: 1,
@@ -144,7 +140,7 @@ class GeradorFase1a10 {
     );
   }
 
-  static bool _todasLivresAlcancaveis(List<List<bool>> bloqueado, int sr, int sc) {
+  static bool _existeCaminhoCompleto(List<List<bool>> bloqueado, int sr, int sc) {
     int totalLivres = 0;
     for (int r = 0; r < linhas; r++) {
       for (int c = 0; c < colunas; c++) {
@@ -155,18 +151,24 @@ class GeradorFase1a10 {
 
     final pintado = List.generate(linhas, (_) => List.filled(colunas, false));
     pintado[sr][sc] = true;
-    int pintadas = 1;
 
-    final fila = <(int, int)>[(sr, sc)];
-    final visitadoParada = List.generate(linhas, (_) => List.filled(colunas, false));
-    visitadoParada[sr][sc] = true;
+    final estadosVisitados = <String>{};
+    int passosBusca = 0;
 
-    while (fila.isNotEmpty) {
-      final (r, c) = fila.removeAt(0);
+    bool dfs(int r, int c, int pintadasAtual) {
+      if (pintadasAtual == totalLivres) return true;
+      passosBusca++;
+      if (passosBusca > 10000) return false;
+
+      final chave = '$r,$c,$pintadasAtual';
+      if (estadosVisitados.contains(chave)) return false;
+      estadosVisitados.add(chave);
+
       for (final (dr, dc) in _dirs) {
         int nr = r;
         int nc = c;
-        bool moveu = false;
+        final pintadasAgora = <(int, int)>[];
+
         while (true) {
           final tr = nr + dr;
           final tc = nc + dc;
@@ -174,20 +176,25 @@ class GeradorFase1a10 {
           if (bloqueado[tr][tc]) break;
           nr = tr;
           nc = tc;
-          moveu = true;
           if (!pintado[nr][nc]) {
             pintado[nr][nc] = true;
-            pintadas++;
+            pintadasAgora.add((nr, nc));
           }
         }
-        if (moveu && !visitadoParada[nr][nc]) {
-          visitadoParada[nr][nc] = true;
-          fila.add((nr, nc));
+
+        if ((nr != r || nc != c) && dfs(nr, nc, pintadasAtual + pintadasAgora.length)) {
+          return true;
+        }
+
+        for (final (pr, pc) in pintadasAgora) {
+          pintado[pr][pc] = false;
         }
       }
+
+      return false;
     }
 
-    return pintadas == totalLivres;
+    return dfs(sr, sc, 1);
   }
 
   static List<List<int>> obterFase(int numeroFase, {int linhas = 7, int colunas = 6}) {
