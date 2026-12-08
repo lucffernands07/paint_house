@@ -256,12 +256,9 @@ class _ParedePainter extends CustomPainter {
   }
 
   void _desenharJanela(Canvas canvas, Rect rect) {
-    final moldura = rect.deflate(rect.width * 0.12);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(moldura, const Radius.circular(3)),
-      Paint()..color = const Color(0xFF2B3554),
-    );
-    final vidro = moldura.deflate(rect.width * 0.10);
+    // Ocupa 100% do quadrado da célula, sem borda branca
+    canvas.drawRect(rect, Paint()..color = const Color(0xFF2B3554));
+    final vidro = rect.deflate(rect.width * 0.14);
     canvas.drawRect(vidro, Paint()..color = const Color(0xFF9EC5F8));
 
     final reflexo = Path()
