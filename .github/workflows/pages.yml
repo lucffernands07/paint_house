@@ -19,14 +19,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Flutter
-        uses: subositos/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
+      - name: Install Flutter SDK
+        run: |
+          git clone https://github.com/flutter/flutter.git -b stable --depth 1 $HOME/flutter
+          echo "$HOME/flutter/bin" >> $GITHUB_PATH
 
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Verify Flutter and get dependencies
+        run: |
+          flutter --version
+          flutter pub get
 
       - name: Build Web
         run: flutter build web --target=web/main.dart --release --base-href="/paint_house/"
