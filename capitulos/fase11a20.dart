@@ -2,7 +2,7 @@ import 'dart:collection';
 import 'dart:math';
 import 'fase1a10.dart';
 
-enum TipoObstaculo11a20 { porta, janela, ralo }
+enum TipoObstaculo11a20 { porta, janela, madeira, jardineira, ralo }
 
 class ObstaculoFase11a20 {
   final TipoObstaculo11a20 tipo;
@@ -70,59 +70,63 @@ class GeradorFase11a20 {
         }
       }
 
-      // 1) Porta na base da parede
-      const portaH = 3;
-      const portaW = 2;
-      const portaRow = linhas - portaH;
-      final portaCol = rng.nextInt(colunas - portaW + 1);
-      marcar(portaRow, portaCol, portaH, portaW);
-      obstaculos.add(
-        ObstaculoFase11a20(
-          tipo: TipoObstaculo11a20.porta,
-          linha: portaRow,
-          coluna: portaCol,
-          largura: portaW,
-          altura: portaH,
-        ),
-      );
-
-      // 2) Ralo no cantinho inferior (última linha, esquerda ou direita)
+      // 1) Ralo na base da parede (última linha)
       const raloH = 1;
-      const raloW = 2;
+      const raloW = 1;
       const raloRow = linhas - raloH;
-      final raloCol = rng.nextBool() ? 0 : (colunas - raloW);
+      final raloCol = rng.nextBool() ? 1 : (colunas - 2);
       if (podeColocar(raloRow, raloCol, raloH, raloW)) {
         marcar(raloRow, raloCol, raloH, raloW);
         obstaculos.add(
-          ObstaculoFase11a20(
+          const ObstaculoFase11a20(
             tipo: TipoObstaculo11a20.ralo,
             linha: raloRow,
-            coluna: raloCol,
+            coluna: 0,
             largura: raloW,
             altura: raloH,
+          ).copyWithColuna(raloCol),
+        );
+      }
+
+      // 2) Janela vertical (2x1) acima da base
+      const janH = 2;
+      const janW = 1;
+      final janRow = 1 + rng.nextInt(2);
+      final janCol = 3 + rng.nextInt(2);
+      if (podeColocar(janRow, janCol, janH, janW)) {
+        marcar(janRow, janCol, janH, janW);
+        obstaculos.add(
+          ObstaculoFase11a20(
+            tipo: TipoObstaculo11a20.janela,
+            linha: janRow,
+            coluna: janCol,
+            largura: janW,
+            altura: janH,
           ),
         );
       }
 
-      // 3) 2 a 3 janelas acima da base
-      final qtdJanelas = faseClamp <= 15 ? 2 : 3;
+      // 3) Vigas de madeira e jardineira com grama
+      final qtdObstaculos = faseClamp <= 15 ? 2 : 3;
       int colocadas = 0;
       int guard = 0;
-      while (colocadas < qtdJanelas && guard < 70) {
+      while (colocadas < qtdObstaculos && guard < 70) {
         guard++;
-        const janH = 2;
-        const janW = 2;
-        final janRow = rng.nextInt((linhas - portaH - janH).clamp(1, linhas - janH));
-        final janCol = rng.nextInt(colunas - janW + 1);
-        if (podeColocar(janRow, janCol, janH, janW)) {
-          marcar(janRow, janCol, janH, janW);
+        final w = rng.nextBool() ? 3 : 2;
+        final r = 1 + rng.nextInt(linhas - 2);
+        final c = rng.nextInt((colunas - w + 1).clamp(1, colunas));
+        if (podeColocar(r, c, 1, w)) {
+          marcar(r, c, 1, w);
+          final tipo = (colocadas == qtdObstaculos - 1 && r >= 3)
+              ? TipoObstaculo11a20.jardineira
+              : TipoObstaculo11a20.madeira;
           obstaculos.add(
             ObstaculoFase11a20(
-              tipo: TipoObstaculo11a20.janela,
-              linha: janRow,
-              coluna: janCol,
-              largura: janW,
-              altura: janH,
+              tipo: tipo,
+              linha: r,
+              coluna: c,
+              largura: w,
+              altura: 1,
             ),
           );
           colocadas++;
@@ -166,21 +170,51 @@ class GeradorFase11a20 {
       inicioColuna: 0,
       obstaculos: [
         ObstaculoFase11a20(
-          tipo: TipoObstaculo11a20.porta,
-          linha: linhas - 3,
-          coluna: 4,
-          largura: 2,
-          altura: 3,
-        ),
-        ObstaculoFase11a20(
           tipo: TipoObstaculo11a20.ralo,
           linha: linhas - 1,
-          coluna: 0,
+          coluna: 1,
+          largura: 1,
+          altura: 1,
+        ),
+        ObstaculoFase11a20(
+          tipo: TipoObstaculo11a20.janela,
+          linha: 1,
+          coluna: 4,
+          largura: 1,
+          altura: 2,
+        ),
+        ObstaculoFase11a20(
+          tipo: TipoObstaculo11a20.jardineira,
+          linha: 4,
+          coluna: 3,
           largura: 2,
           altura: 1,
         ),
       ],
     );
+  }
+
+  static List<List<int>> obterFase(int numeroFase, {int linhas = 7, int colunas = 6}) {
+    final fase = gerar(numeroFase: numeroFase, capitulo: 1);
+    final matriz = List.generate(linhas, (_) => List.filled(colunas, 0));
+
+    for (final obs in fase.obstaculos) {
+      final codigo = switch (obs.tipo) {
+        TipoObstaculo11a20.madeira => 1,
+        TipoObstaculo11a20.porta => 1,
+        TipoObstaculo11a20.janela => 2,
+        TipoObstaculo11a20.jardineira => 3,
+        TipoObstaculo11a20.ralo => 4,
+      };
+      for (int r = obs.linha; r < obs.linha + obs.altura && r < linhas; r++) {
+        for (int c = obs.coluna; c < obs.coluna + obs.largura && c < colunas; c++) {
+          if (r >= 0 && c >= 0) {
+            matriz[r][c] = codigo;
+          }
+        }
+      }
+    }
+    return matriz;
   }
 
   static bool _todasCelulasAlcCallable(List<List<bool>> bloqueado, int sr, int sc) {
@@ -228,5 +262,17 @@ class GeradorFase11a20 {
     }
 
     return alcancados == totalLivres;
+  }
+}
+
+extension on ObstaculoFase11a20 {
+  ObstaculoFase11a20 copyWithColuna(int novaColuna) {
+    return ObstaculoFase11a20(
+      tipo: tipo,
+      linha: linha,
+      coluna: novaColuna,
+      largura: largura,
+      altura: altura,
+    );
   }
 }

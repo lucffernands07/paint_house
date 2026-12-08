@@ -1,7 +1,7 @@
 import 'dart:collection';
 import 'dart:math';
 
-enum TipoObstaculo { porta, janela }
+enum TipoObstaculo { porta, janela, madeira, jardineira, ralo }
 
 class ObstaculoGrade {
   final TipoObstaculo tipo;
@@ -40,13 +40,13 @@ class FaseGerada {
 }
 
 class GeradorFase1a10 {
-  static const int linhas = 14;
-  static const int colunas = 10;
+  static const int linhas = 7;
+  static const int colunas = 6;
 
   static FaseGerada gerar({required int numeroFase, required int capitulo}) {
     final faseClamp = numeroFase.clamp(1, 10);
 
-    for (int tentativa = 0; tentativa < 150; tentativa++) {
+    for (int tentativa = 0; tentativa < 160; tentativa++) {
       final rng = Random(capitulo * 1000 + faseClamp * 31 + tentativa);
       final bloqueado = List.generate(linhas, (_) => List.filled(colunas, false));
       final obstaculos = <ObstaculoGrade>[];
@@ -69,41 +69,45 @@ class GeradorFase1a10 {
         }
       }
 
-      // Porta na base da parede (últimas 3 linhas)
-      const portaH = 3;
-      const portaW = 2;
-      final portaCol = rng.nextInt(colunas - portaW + 1);
-      const portaRow = linhas - portaH;
-      marcar(portaRow, portaCol, portaH, portaW);
-      obstaculos.add(
-        const ObstaculoGrade(
-          tipo: TipoObstaculo.porta,
-          linha: portaRow,
-          coluna: 0,
-          largura: portaW,
-          altura: portaH,
-        ).copyWithColuna(portaCol),
-      );
+      // Janela vertical (1x2) na parte superior/média como na referência
+      const janH = 2;
+      const janW = 1;
+      final janRow = 1 + rng.nextInt(2);
+      final janCol = 3 + rng.nextInt(2);
+      if (podeColocar(janRow, janCol, janH, janW)) {
+        marcar(janRow, janCol, janH, janW);
+        obstaculos.add(
+          ObstaculoGrade(
+            tipo: TipoObstaculo.janela,
+            linha: janRow,
+            coluna: janCol,
+            largura: janW,
+            altura: janH,
+          ),
+        );
+      }
 
-      // 1 a 3 janelas na parte superior/média
-      final qtdJanelas = faseClamp <= 3 ? 1 : (faseClamp <= 7 ? 2 : 3);
+      // Vigas horizontais de madeira e jardineira com grama (grade 7x6)
+      final qtdMadeiras = faseClamp <= 3 ? 1 : (faseClamp <= 7 ? 2 : 3);
       int colocadas = 0;
       int guard = 0;
-      while (colocadas < qtdJanelas && guard < 60) {
+      while (colocadas < qtdMadeiras && guard < 60) {
         guard++;
-        const janH = 2;
-        const janW = 2;
-        final janRow = rng.nextInt((linhas - portaH - janH).clamp(1, linhas - janH));
-        final janCol = rng.nextInt(colunas - janW + 1);
-        if (podeColocar(janRow, janCol, janH, janW)) {
-          marcar(janRow, janCol, janH, janW);
+        final w = faseClamp >= 5 && rng.nextBool() ? 3 : 2;
+        final r = 1 + rng.nextInt(linhas - 2);
+        final c = rng.nextInt((colunas - w + 1).clamp(1, colunas));
+        if (podeColocar(r, c, 1, w)) {
+          marcar(r, c, 1, w);
+          final tipo = (colocadas == qtdMadeiras - 1 && r >= 3)
+              ? TipoObstaculo.jardineira
+              : TipoObstaculo.madeira;
           obstaculos.add(
             ObstaculoGrade(
-              tipo: TipoObstaculo.janela,
-              linha: janRow,
-              coluna: janCol,
-              largura: janW,
-              altura: janH,
+              tipo: tipo,
+              linha: r,
+              coluna: c,
+              largura: w,
+              altura: 1,
             ),
           );
           colocadas++;
@@ -138,7 +142,6 @@ class GeradorFase1a10 {
       }
     }
 
-    // Fallback garantido sem obstáculos extras
     return const FaseGerada(
       numeroFase: 1,
       capitulo: 1,
@@ -147,9 +150,34 @@ class GeradorFase1a10 {
       inicioLinha: 0,
       inicioColuna: 0,
       obstaculos: [
-        ObstaculoGrade(tipo: TipoObstaculo.porta, linha: linhas - 3, coluna: 4, largura: 2, altura: 3),
+        ObstaculoGrade(tipo: TipoObstaculo.janela, linha: 1, coluna: 4, largura: 1, altura: 2),
+        ObstaculoGrade(tipo: TipoObstaculo.madeira, linha: 2, coluna: 0, largura: 3, altura: 1),
+        ObstaculoGrade(tipo: TipoObstaculo.jardineira, linha: 4, coluna: 3, largura: 2, altura: 1),
       ],
     );
+  }
+
+  static List<List<int>> obterFase(int numeroFase, {int linhas = 7, int colunas = 6}) {
+    final fase = gerar(numeroFase: numeroFase, capitulo: 1);
+    final matriz = List.generate(linhas, (_) => List.filled(colunas, 0));
+
+    for (final obs in fase.obstaculos) {
+      final codigo = switch (obs.tipo) {
+        TipoObstaculo.madeira => 1,
+        TipoObstaculo.porta => 1,
+        TipoObstaculo.janela => 2,
+        TipoObstaculo.jardineira => 3,
+        TipoObstaculo.ralo => 4,
+      };
+      for (int r = obs.linha; r < obs.linha + obs.altura && r < linhas; r++) {
+        for (int c = obs.coluna; c < obs.coluna + obs.largura && c < colunas; c++) {
+          if (r >= 0 && c >= 0) {
+            matriz[r][c] = codigo;
+          }
+        }
+      }
+    }
+    return matriz;
   }
 
   static bool _todasCelulasAlcCallable(List<List<bool>> bloqueado, int sr, int sc) {
@@ -197,17 +225,5 @@ class GeradorFase1a10 {
     }
 
     return alcancados == totalLivres;
-  }
-}
-
-extension on ObstaculoGrade {
-  ObstaculoGrade copyWithColuna(int novaColuna) {
-    return ObstaculoGrade(
-      tipo: tipo,
-      linha: linha,
-      coluna: novaColuna,
-      largura: largura,
-      altura: altura,
-    );
   }
 }
