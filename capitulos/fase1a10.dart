@@ -42,6 +42,13 @@ class GeradorFase1a10 {
   static const int linhas = 7;
   static const int colunas = 6;
 
+  static const List<(int, int)> _dirs = [
+    (-1, 0),
+    (1, 0),
+    (0, -1),
+    (0, 1),
+  ];
+
   static const Map<int, List<ObstaculoGrade>> _layoutsGarantidos = {
     1: [
       ObstaculoGrade(tipo: TipoObstaculo.madeira, linha: 1, coluna: 0, largura: 2, altura: 1),
@@ -72,11 +79,13 @@ class GeradorFase1a10 {
 
   static FaseGerada gerar({required int numeroFase, required int capitulo}) {
     final faseClamp = numeroFase.clamp(1, 10);
+    final alvoObstaculos = faseClamp <= 3 ? 5 : (faseClamp <= 7 ? 6 : 7);
 
-    for (int tentativa = 0; tentativa < 100; tentativa++) {
+    for (int tentativa = 0; tentativa < 160; tentativa++) {
       final rng = Random(capitulo * 1000 + faseClamp * 31 + tentativa);
       final bloqueado = List.generate(linhas, (_) => List.filled(colunas, false));
       final obstaculos = <ObstaculoGrade>[];
+      int celulasBloqueadas = 0;
 
       bool podeColocar(int r, int c, int h, int w) {
         if (r < 0 || c < 0 || r + h > linhas || c + w > colunas) return false;
@@ -91,61 +100,61 @@ class GeradorFase1a10 {
       void marcar(int r, int c, int h, int w) {
         for (int i = r; i < r + h; i++) {
           for (int j = c; j < c + w; j++) {
-            bloqueado[i][j] = true;
+            if (!bloqueado[i][j]) {
+              bloqueado[i][j] = true;
+              celulasBloqueadas++;
+            }
           }
         }
       }
 
-      // Obstáculo colado na borda esquerda ou direita (evitando (0,0) e (linhas-1, colunas-1))
-      final ladoEsquerdo = rng.nextBool();
-      final rBorda = 1 + rng.nextInt(linhas - 3);
-      if (ladoEsquerdo) {
-        if (podeColocar(rBorda, 0, 1, 2)) {
-          marcar(rBorda, 0, 1, 2);
-          obstaculos.add(
-            ObstaculoGrade(
-              tipo: TipoObstaculo.madeira,
-              linha: rBorda,
-              coluna: 0,
-              largura: 2,
-              altura: 1,
-            ),
-          );
-        }
-      } else {
-        if (podeColocar(rBorda, colunas - 1, 2, 1)) {
-          marcar(rBorda, colunas - 1, 2, 1);
-          obstaculos.add(
-            ObstaculoGrade(
-              tipo: TipoObstaculo.janela,
-              linha: rBorda,
-              coluna: colunas - 1,
-              largura: 1,
-              altura: 2,
-            ),
-          );
-        }
-      }
-
-      // Jardineira ou madeira na parte inferior encostada em um dos lados
-      final rBase = linhas - 2;
-      final cBase = rng.nextBool() ? 0 : (colunas - 2);
-      if (podeColocar(rBase, cBase, 1, 2)) {
-        marcar(rBase, cBase, 1, 2);
-        obstaculos.add(
-          ObstaculoGrade(
-            tipo: TipoObstaculo.jardineira,
-            linha: rBase,
-            coluna: cBase,
-            largura: 2,
-            altura: 1,
-          ),
-        );
-      }
-
       const startR = 0;
       const startC = 0;
-      if (!bloqueado[startR][startC] && _podeConcluir100(bloqueado, startR, startC)) {
+      bloqueado[startR][startC] = false;
+
+      int guard = 0;
+      while (celulasBloqueadas < alvoObstaculos && guard < 90) {
+        guard++;
+        final escolha = rng.nextInt(3);
+        if (escolha == 0) {
+          // Madeira 1x2
+          final r = rng.nextInt(linhas);
+          final c = rng.nextInt(colunas - 1);
+          if ((r == startR && c == startC) || (r == startR && c + 1 == startC)) continue;
+          if (podeColocar(r, c, 1, 2)) {
+            marcar(r, c, 1, 2);
+            obstaculos.add(
+              ObstaculoGrade(tipo: TipoObstaculo.madeira, linha: r, coluna: c, largura: 2, altura: 1),
+            );
+          }
+        } else if (escolha == 1) {
+          // Jardineira 1x2
+          final r = 1 + rng.nextInt(linhas - 1);
+          final c = rng.nextInt(colunas - 1);
+          if ((r == startR && c == startC) || (r == startR && c + 1 == startC)) continue;
+          if (podeColocar(r, c, 1, 2)) {
+            marcar(r, c, 1, 2);
+            obstaculos.add(
+              ObstaculoGrade(tipo: TipoObstaculo.jardineira, linha: r, coluna: c, largura: 2, altura: 1),
+            );
+          }
+        } else {
+          // Janela 2x1
+          final r = rng.nextInt(linhas - 1);
+          final c = rng.nextInt(colunas);
+          if ((r == startR && c == startC) || (r + 1 == startR && c == startC)) continue;
+          if (podeColocar(r, c, 2, 1)) {
+            marcar(r, c, 2, 1);
+            obstaculos.add(
+              ObstaculoGrade(tipo: TipoObstaculo.janela, linha: r, coluna: c, largura: 1, altura: 2),
+            );
+          }
+        }
+      }
+
+      if (!_passaFiltroRapido(bloqueado, startR, startC)) continue;
+
+      if (_podeConcluir100(bloqueado, startR, startC)) {
         return FaseGerada(
           numeroFase: faseClamp,
           capitulo: capitulo,
@@ -168,6 +177,29 @@ class GeradorFase1a10 {
       inicioColuna: 0,
       obstaculos: _layoutsGarantidos[chaveFallback] ?? _layoutsGarantidos[1]!,
     );
+  }
+
+  static bool _passaFiltroRapido(List<List<bool>> bloqueado, int sr, int sc) {
+    int deadEnds = 0;
+    for (int r = 0; r < linhas; r++) {
+      for (int c = 0; c < colunas; c++) {
+        if (bloqueado[r][c]) continue;
+        int vizinhosLivres = 0;
+        for (final (dr, dc) in _dirs) {
+          final nr = r + dr;
+          final nc = c + dc;
+          if (nr >= 0 && nr < linhas && nc >= 0 && nc < colunas && !bloqueado[nr][nc]) {
+            vizinhosLivres++;
+          }
+        }
+        if (vizinhosLivres == 0) return false;
+        if (vizinhosLivres == 1 && (r != sr || c != sc)) {
+          deadEnds++;
+          if (deadEnds > 2) return false;
+        }
+      }
+    }
+    return true;
   }
 
   static List<List<int>> obterFase(int numeroFase, {int linhas = 7, int colunas = 6}) {
@@ -194,26 +226,16 @@ class GeradorFase1a10 {
   }
 
   static bool _podeConcluir100(List<List<bool>> bloqueado, int sr, int sc) {
-    final h = bloqueado.length;
-    final w = bloqueado[0].length;
     int totalLivres = 0;
-
-    for (int r = 0; r < h; r++) {
-      for (int c = 0; c < w; c++) {
+    for (int r = 0; r < linhas; r++) {
+      for (int c = 0; c < colunas; c++) {
         if (!bloqueado[r][c]) totalLivres++;
       }
     }
     if (totalLivres <= 1) return true;
 
-    final pintado = List.generate(h, (_) => List.filled(w, false));
+    final pintado = List.generate(linhas, (_) => List.filled(colunas, false));
     pintado[sr][sc] = true;
-
-    const dirs = [
-      (1, 0),
-      (0, 1),
-      (-1, 0),
-      (0, -1),
-    ];
 
     final visitadosEstado = <String>{};
     int passos = 0;
@@ -221,13 +243,13 @@ class GeradorFase1a10 {
     bool dfs(int r, int c, int pintadasAtual) {
       if (pintadasAtual == totalLivres) return true;
       passos++;
-      if (passos > 4000) return false;
+      if (passos > 6000) return false;
 
       final chave = '$r,$c,$pintadasAtual';
       if (visitadosEstado.contains(chave)) return false;
       visitadosEstado.add(chave);
 
-      for (final (dr, dc) in dirs) {
+      for (final (dr, dc) in _dirs) {
         int nr = r;
         int nc = c;
         final marcadasAgora = <(int, int)>[];
@@ -235,7 +257,7 @@ class GeradorFase1a10 {
         while (true) {
           final nextR = nr + dr;
           final nextC = nc + dc;
-          if (nextR < 0 || nextC < 0 || nextR >= h || nextC >= w) break;
+          if (nextR < 0 || nextC < 0 || nextR >= linhas || nextC >= colunas) break;
           if (bloqueado[nextR][nextC]) break;
           nr = nextR;
           nc = nextC;
