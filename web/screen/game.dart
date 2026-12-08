@@ -27,6 +27,7 @@ class _GameScreenState extends State<GameScreen> {
   late List<List<bool>> pintado;
   late int pincelLinha;
   late int pincelColuna;
+  bool _fezPrimeiroDeslize = false;
   Offset? _inicioToque;
   bool _moveuNoToque = false;
 
@@ -74,9 +75,6 @@ class _GameScreenState extends State<GameScreen> {
       linhas,
       (_) => List.generate(colunas, (_) => false),
     );
-    if (encontrou) {
-      novaPintura[inicioR][inicioC] = true;
-    }
 
     setState(() {
       faseAtual = faseValida;
@@ -84,6 +82,7 @@ class _GameScreenState extends State<GameScreen> {
       pintado = novaPintura;
       pincelLinha = inicioR;
       pincelColuna = inicioC;
+      _fezPrimeiroDeslize = false;
     });
   }
 
@@ -96,6 +95,11 @@ class _GameScreenState extends State<GameScreen> {
     int r = pincelLinha;
     int c = pincelColuna;
     bool andou = false;
+
+    if (!_fezPrimeiroDeslize && !_ehBloqueado(r, c)) {
+      pintado[r][c] = true;
+      _fezPrimeiroDeslize = true;
+    }
 
     while (!_ehBloqueado(r + dr, c + dc)) {
       r += dr;
@@ -131,6 +135,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   int _percentualPintado() {
+    if (!_fezPrimeiroDeslize) return 0;
     int pintaveis = 0;
     int pintadas = 0;
     for (int r = 0; r < linhas; r++) {
