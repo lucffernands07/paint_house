@@ -1,259 +1,325 @@
 import 'package:flutter/material.dart';
-import '../capitulos/fase11a20.dart';
 
-class ParedeWidget extends StatefulWidget {
+class Parede extends StatelessWidget {
   final int linhas;
   final int colunas;
-  final int inicioLinha;
-  final int inicioColuna;
+  final List<List<int>> grade;
+  final List<List<bool>> pintado;
+  final int pincelLinha;
+  final int pincelColuna;
   final Color corTinta;
-  final List<ObstaculoFase11a20> obstaculos;
-  final ValueChanged<double>? aoAtualizarProgresso;
+  final int capitulo;
+  final double tamanhoCelula;
 
-  const ParedeWidget({
+  const Parede({
     super.key,
-    required this.linhas,
-    required this.colunas,
-    required this.inicioLinha,
-    required this.inicioColuna,
-    required this.corTinta,
-    required this.obstaculos,
-    this.aoAtualizarProgresso,
+    this.linhas = 7,
+    this.colunas = 6,
+    required this.grade,
+    required this.pintado,
+    required this.pincelLinha,
+    required this.pincelColuna,
+    this.corTinta = const Color(0xFF0099FF),
+    this.capitulo = 1,
+    required this.tamanhoCelula,
   });
 
   @override
-  State<ParedeWidget> createState() => _ParedeWidgetState();
-}
-
-class _ParedeWidgetState extends State<ParedeWidget> {
-  late List<List<bool>> _bloqueado;
-  late List<List<bool>> _pintado;
-  late int _pincelLinha;
-  late int _pincelColuna;
-  Offset? _inicioToque;
-
-  @override
-  void initState() {
-    super.initState();
-    _inicializarGrade(notificarPai: false);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _emitirProgresso();
-    });
-  }
-
-  @override
-  void didUpdateWidget(covariant ParedeWidget oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.linhas != widget.linhas ||
-        oldWidget.colunas != widget.colunas ||
-        oldWidget.inicioLinha != widget.inicioLinha ||
-        oldWidget.inicioColuna != widget.inicioColuna ||
-        oldWidget.obstaculos != widget.obstaculos) {
-      _inicializarGrade(notificarPai: false);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _emitirProgresso();
-      });
-    }
-  }
-
-  void _inicializarGrade({required bool notificarPai}) {
-    _bloqueado = List.generate(widget.linhas, (_) => List.filled(widget.colunas, false));
-    _pintado = List.generate(widget.linhas, (_) => List.filled(widget.colunas, false));
-
-    for (final obs in widget.obstaculos) {
-      for (int r = obs.linha; r < obs.linha + obs.altura; r++) {
-        for (int c = obs.coluna; c < obs.coluna + obs.largura; c++) {
-          if (r >= 0 && c >= 0 && r < widget.linhas && c < widget.colunas) {
-            _bloqueado[r][c] = true;
-          }
-        }
-      }
-    }
-
-    _pincelLinha = widget.inicioLinha;
-    _pincelColuna = widget.inicioColuna;
-    if (!_bloqueado[_pincelLinha][_pincelColuna]) {
-      _pintado[_pincelLinha][_pincelColuna] = true;
-    }
-
-    if (notificarPai) {
-      _emitirProgresso();
-    }
-  }
-
-  void _emitirProgresso() {
-    if (widget.aoAtualizarProgresso == null) return;
-    int totalPintaveis = 0;
-    int totalPintadas = 0;
-    for (int r = 0; r < widget.linhas; r++) {
-      for (int c = 0; c < widget.colunas; c++) {
-        if (!_bloqueado[r][c]) {
-          totalPintaveis++;
-          if (_pintado[r][c]) totalPintadas++;
-        }
-      }
-    }
-    final pct = totalPintaveis == 0 ? 1.0 : (totalPintadas / totalPintaveis);
-    widget.aoAtualizarProgresso!(pct);
-  }
-
-  void _moverEmLinhaReta(int dr, int dc) {
-    int r = _pincelLinha;
-    int c = _pincelColuna;
-    bool moveu = false;
-
-    while (true) {
-      final nr = r + dr;
-      final nc = c + dc;
-      if (nr < 0 || nc < 0 || nr >= widget.linhas || nc >= widget.colunas) break;
-      if (_bloqueado[nr][nc]) break;
-      r = nr;
-      c = nc;
-      _pintado[r][c] = true;
-      moveu = true;
-    }
-
-    if (moveu) {
-      setState(() {
-        _pincelLinha = r;
-        _pincelColuna = c;
-      });
-      _emitirProgresso();
-    }
-  }
-
-  void _processarSwipe(Offset fimToque) {
-    if (_inicioToque == null) return;
-    final dx = fimToque.dx - _inicioToque!.dx;
-    final dy = fimToque.dy - _inicioToque!.dy;
-    _inicioToque = null;
-
-    const limiteMinimo = 20.0;
-    if (dx.abs() < limiteMinimo && dy.abs() < limiteMinimo) return;
-
-    if (dx.abs() > dy.abs()) {
-      _moverEmLinhaReta(0, dx > 0 ? 1 : -1);
-    } else {
-      _moverEmLinhaReta(dy > 0 ? 1 : -1, 0);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onPanStart: (details) => _inicioToque = details.localPosition,
-      onPanEnd: (details) {
-        if (_inicioToque != null) {
-          _processarSwipe(_inicioToque! + details.velocity.pixelsPerSecond * 0.05);
-        }
-      },
-      onPanUpdate: (details) {
-        if (_inicioToque != null) {
-          final delta = details.localPosition - _inicioToque!;
-          if (delta.distance >= 24) {
-            _processarSwipe(details.localPosition);
-          }
-        }
-      },
-      child: AspectRatio(
-        aspectRatio: widget.colunas / widget.linhas,
-        child: CustomPaint(
-          painter: _ParedePainter(
-            linhas: widget.linhas,
-            colunas: widget.colunas,
-            bloqueado: _bloqueado,
-            pintado: _pintado,
-            pincelLinha: _pincelLinha,
-            pincelColuna: _pincelColuna,
-            corTinta: widget.corTinta,
-            obstaculos: widget.obstaculos,
+    final larguraGrade = colunas * tamanhoCelula;
+    final alturaGrade = linhas * tamanhoCelula;
+    final alturaTelhado = tamanhoCelula * 0.72;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: larguraGrade + 28,
+          height: alturaTelhado + 16,
+          child: CustomPaint(
+            painter: _TelhadoPainter(
+              larguraCorpo: larguraGrade,
+              alturaTelhado: alturaTelhado,
+              isNoite: capitulo == 3,
+            ),
           ),
         ),
-      ),
+        Container(
+          width: larguraGrade,
+          height: alturaGrade,
+          decoration: BoxDecoration(
+            color: capitulo == 3 ? const Color(0xFF232C42) : const Color(0xFFF7F7F7),
+            border: Border.all(color: const Color(0xFFD8DCE2), width: 2),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x26000000),
+                blurRadius: 10,
+                offset: Offset(0, 6),
+              ),
+            ],
+          ),
+          child: CustomPaint(
+            painter: _ParedePainter(
+              linhas: linhas,
+              colunas: colunas,
+              grade: grade,
+              pintado: pintado,
+              pincelLinha: pincelLinha,
+              pincelColuna: pincelColuna,
+              corTinta: corTinta,
+              tamanhoCelula: tamanhoCelula,
+            ),
+          ),
+        ),
+        Container(
+          width: larguraGrade + 16,
+          height: 10,
+          decoration: BoxDecoration(
+            color: const Color(0xFFDCE1E7),
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+      ],
     );
   }
+}
+
+class _TelhadoPainter extends CustomPainter {
+  final double larguraCorpo;
+  final double alturaTelhado;
+  final bool isNoite;
+
+  _TelhadoPainter({
+    required this.larguraCorpo,
+    required this.alturaTelhado,
+    required this.isNoite,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centroX = size.width / 2;
+    final baseY = size.height - 2;
+    final topoY = baseY - alturaTelhado;
+
+    // Chaminé cinza no topo esquerdo
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(centroX - larguraCorpo * 0.34, topoY - 12, 18, 16),
+        const Radius.circular(2),
+      ),
+      Paint()..color = const Color(0xFFA8B0BA),
+    );
+
+    // Sombra inferior do telhado
+    final sombraPath = Path()
+      ..moveTo(centroX - larguraCorpo * 0.5 - 12, baseY - 10)
+      ..lineTo(centroX + larguraCorpo * 0.5 + 12, baseY - 10)
+      ..lineTo(centroX + larguraCorpo * 0.5 + 2, baseY)
+      ..lineTo(centroX - larguraCorpo * 0.5 - 2, baseY)
+      ..close();
+    canvas.drawPath(sombraPath, Paint()..color = const Color(0xFF1A2038));
+
+    // Faixa principal do telhado
+    final telhadoColor = isNoite ? const Color(0xFF1B243B) : const Color(0xFF2B3554);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          centroX - larguraCorpo * 0.5 - 14,
+          topoY,
+          larguraCorpo + 28,
+          alturaTelhado - 8,
+        ),
+        const Radius.circular(4),
+      ),
+      Paint()..color = telhadoColor,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TelhadoPainter oldDelegate) =>
+      oldDelegate.larguraCorpo != larguraCorpo ||
+      oldDelegate.alturaTelhado != alturaTelhado ||
+      oldDelegate.isNoite != isNoite;
 }
 
 class _ParedePainter extends CustomPainter {
   final int linhas;
   final int colunas;
-  final List<List<bool>> bloqueado;
+  final List<List<int>> grade;
   final List<List<bool>> pintado;
   final int pincelLinha;
   final int pincelColuna;
   final Color corTinta;
-  final List<ObstaculoFase11a20> obstaculos;
+  final double tamanhoCelula;
 
-  const _ParedePainter({
+  _ParedePainter({
     required this.linhas,
     required this.colunas,
-    required this.bloqueado,
+    required this.grade,
     required this.pintado,
     required this.pincelLinha,
     required this.pincelColuna,
     required this.corTinta,
-    required this.obstaculos,
+    required this.tamanhoCelula,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cellW = size.width / colunas;
-    final cellH = size.height / linhas;
+    final tintaPaint = Paint()..color = corTinta;
+    final respingoPaint = Paint()..color = corTinta.withValues(alpha: 0.75);
 
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width, size.height),
-      Paint()..color = const Color(0xFFF5F5F5),
-    );
-
-    final paintTinta = Paint()..color = corTinta;
+    // 1. Células pintadas + respingos decorativos
     for (int r = 0; r < linhas; r++) {
       for (int c = 0; c < colunas; c++) {
-        if (!bloqueado[r][c] && pintado[r][c]) {
-          canvas.drawRect(
-            Rect.fromLTWH(c * cellW, r * cellH, cellW + 0.5, cellH + 0.5),
-            paintTinta,
+        if (r < pintado.length && c < pintado[r].length && pintado[r][c]) {
+          final rect = Rect.fromLTWH(
+            c * tamanhoCelula,
+            r * tamanhoCelula,
+            tamanhoCelula + 0.6,
+            tamanhoCelula + 0.6,
           );
+          canvas.drawRect(rect, tintaPaint);
+
+          if ((r + c) % 2 == 0) {
+            canvas.drawCircle(
+              Offset(rect.left + tamanhoCelula * 0.25, rect.top + tamanhoCelula * 0.25),
+              tamanhoCelula * 0.055,
+              respingoPaint,
+            );
+          }
+          if ((r * 3 + c) % 3 == 0) {
+            canvas.drawCircle(
+              Offset(rect.right - tamanhoCelula * 0.22, rect.bottom - tamanhoCelula * 0.24),
+              tamanhoCelula * 0.045,
+              respingoPaint,
+            );
+          }
         }
       }
     }
 
-    for (final obs in obstaculos) {
-      final rect = Rect.fromLTWH(
-        obs.coluna * cellW,
-        obs.linha * cellH,
-        obs.largura * cellW,
-        obs.altura * cellH,
-      );
+    // 2. Obstáculos da grade: 1 = parede sólida/madeira, 2 = janela, 3 = jardineira, 4 = ralo
+    for (int r = 0; r < linhas; r++) {
+      for (int c = 0; c < colunas; c++) {
+        final tipo = (r < grade.length && c < grade[r].length) ? grade[r][c] : 0;
+        final rect = Rect.fromLTWH(
+          c * tamanhoCelula,
+          r * tamanhoCelula,
+          tamanhoCelula,
+          tamanhoCelula,
+        );
 
-      switch (obs.tipo) {
-        case TipoObstaculo11a20.porta:
-          canvas.drawRect(rect, Paint()..color = const Color(0xFF6D4C41));
-          break;
-        case TipoObstaculo11a20.janela:
-          canvas.drawRect(rect, Paint()..color = const Color(0xFF90CAF9));
-          canvas.drawRect(
-            rect,
-            Paint()
-              ..color = const Color(0xFF37474F)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2,
-          );
-          break;
-        case TipoObstaculo11a20.ralo:
-          canvas.drawRect(rect, Paint()..color = const Color(0xFF546E7A));
-          break;
+        if (tipo == 1) {
+          _desenharMadeira(canvas, rect);
+        } else if (tipo == 2) {
+          _desenharJanela(canvas, rect);
+        } else if (tipo == 3) {
+          _desenharJardineira(canvas, rect);
+        } else if (tipo == 4) {
+          _desenharRalo(canvas, rect);
+        }
       }
     }
 
-    final pincelRect = Rect.fromLTWH(
-      pincelColuna * cellW + 2,
-      pincelLinha * cellH + 2,
-      (cellW - 4).clamp(4, cellW),
-      (cellH - 4).clamp(4, cellH),
+    // 3. Pincel / esponja na posição atual
+    if (pincelLinha >= 0 &&
+        pincelLinha < linhas &&
+        pincelColuna >= 0 &&
+        pincelColuna < colunas) {
+      _desenharPincel(
+        canvas,
+        Rect.fromLTWH(
+          pincelColuna * tamanhoCelula,
+          pincelLinha * tamanhoCelula,
+          tamanhoCelula,
+          tamanhoCelula,
+        ),
+      );
+    }
+  }
+
+  void _desenharMadeira(Canvas canvas, Rect rect) {
+    canvas.drawRect(rect, Paint()..color = const Color(0xFFC47A3E));
+    final ripaEscura = Paint()..color = const Color(0xFF9E5A25);
+    final brilho = Paint()..color = const Color(0xFFD99052);
+    final alturaRipa = rect.height / 3;
+
+    for (int i = 0; i < 3; i++) {
+      final y = rect.top + i * alturaRipa;
+      canvas.drawRect(
+        Rect.fromLTWH(rect.left + 2, y + 1, rect.width - 4, 2),
+        brilho,
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(rect.left, y + alturaRipa - 1.5, rect.width, 1.5),
+        ripaEscura,
+      );
+    }
+  }
+
+  void _desenharJanela(Canvas canvas, Rect rect) {
+    final moldura = rect.deflate(rect.width * 0.12);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(moldura, const Radius.circular(3)),
+      Paint()..color = const Color(0xFF2B3554),
+    );
+    final vidro = moldura.deflate(rect.width * 0.10);
+    canvas.drawRect(vidro, Paint()..color = const Color(0xFF9EC5F8));
+
+    final reflexo = Path()
+      ..moveTo(vidro.left + vidro.width * 0.2, vidro.bottom)
+      ..lineTo(vidro.left + vidro.width * 0.55, vidro.bottom)
+      ..lineTo(vidro.right - vidro.width * 0.15, vidro.top)
+      ..lineTo(vidro.left + vidro.width * 0.45, vidro.top)
+      ..close();
+    canvas.drawPath(reflexo, Paint()..color = const Color(0x66FFFFFF));
+  }
+
+  void _desenharJardineira(Canvas canvas, Rect rect) {
+    _desenharMadeira(canvas, rect);
+    final gramaAltura = rect.height * 0.28;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(rect.left - 1, rect.top - 1, rect.width + 2, gramaAltura),
+        const Radius.circular(2),
+      ),
+      Paint()..color = const Color(0xFF4CAF2E),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(rect.left, rect.top + gramaAltura - 2, rect.width, 2),
+      Paint()..color = const Color(0xFF2E7D1B),
+    );
+  }
+
+  void _desenharRalo(Canvas canvas, Rect rect) {
+    final base = rect.deflate(rect.width * 0.15);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(base, const Radius.circular(3)),
+      Paint()..color = const Color(0xFF8C95A0),
+    );
+    final frestaPaint = Paint()..color = const Color(0xFF2F3640);
+    final espaco = base.height / 5;
+    for (int i = 1; i <= 4; i++) {
+      canvas.drawRect(
+        Rect.fromLTWH(base.left + 4, base.top + i * espaco - 1.5, base.width - 8, 3),
+        frestaPaint,
+      );
+    }
+  }
+
+  void _desenharPincel(Canvas canvas, Rect rect) {
+    final pad = rect.width * 0.14;
+    final corpo = rect.deflate(pad);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(corpo, const Radius.circular(8)),
+      Paint()..color = corTinta.withValues(alpha: 0.92),
     );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(pincelRect, const Radius.circular(4)),
-      Paint()..color = const Color(0xFF212121),
+      RRect.fromRectAndRadius(corpo.deflate(2), const Radius.circular(6)),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.25)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
     );
   }
 
