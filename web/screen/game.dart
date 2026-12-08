@@ -146,14 +146,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Color _corDoCapitulo() {
-    switch (widget.capitulo) {
-      case 2:
-        return const Color(0xFF1E88E5);
-      case 3:
-        return const Color(0xFF00BFA5);
-      default:
-        return const Color(0xFF0099FF);
-    }
+    return CenarioTema.porCapitulo(widget.capitulo).corTintaPadrao;
   }
 
   @override
@@ -161,7 +154,7 @@ class _GameScreenState extends State<GameScreen> {
     final pct = _percentualPintado();
 
     return Scaffold(
-      body: Cenario(
+      body: CenarioWidget(
         capitulo: widget.capitulo,
         child: SafeArea(
           child: Column(
