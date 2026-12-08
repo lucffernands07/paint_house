@@ -205,9 +205,9 @@ class _GameScreenState extends State<GameScreen> {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final maxW = (constraints.maxWidth - 24) / colunas;
-                    final maxH = (constraints.maxHeight - 86) / linhas;
-                    final celula = (maxW < maxH ? maxW : maxH).clamp(36.0, 68.0);
+                    final maxW = (constraints.maxWidth - 110) / colunas;
+                    final maxH = (constraints.maxHeight - 170) / linhas;
+                    final celula = (maxW < maxH ? maxW : maxH).clamp(28.0, 46.0);
 
                     return GestureDetector(
                       behavior: HitTestBehavior.opaque,
