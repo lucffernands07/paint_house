@@ -47,7 +47,7 @@ class GeradorFase11a20 {
   static FaseGerada11a20 gerar({required int numeroFase, required int capitulo}) {
     final faseClamp = numeroFase.clamp(11, 20);
 
-    for (int tentativa = 0; tentativa < 180; tentativa++) {
+    for (int tentativa = 0; tentativa < 220; tentativa++) {
       final rng = Random(capitulo * 2000 + faseClamp * 47 + tentativa);
       final bloqueado = List.generate(linhas, (_) => List.filled(colunas, false));
       final obstaculos = <ObstaculoFase11a20>[];
@@ -70,7 +70,7 @@ class GeradorFase11a20 {
         }
       }
 
-      // 1) Ralo na base da parede (última linha)
+      // 1) Ralo na última linha
       const raloH = 1;
       const raloW = 1;
       const raloRow = linhas - raloH;
@@ -88,7 +88,7 @@ class GeradorFase11a20 {
         );
       }
 
-      // 2) Janela vertical (2x1) acima da base
+      // 2) Janela vertical (2x1)
       const janH = 2;
       const janW = 1;
       final janRow = 1 + rng.nextInt(2);
@@ -133,7 +133,6 @@ class GeradorFase11a20 {
         }
       }
 
-      // Ponto inicial livre
       int startR = 0;
       int startC = 0;
       bool achouInicio = false;
@@ -148,7 +147,7 @@ class GeradorFase11a20 {
       }
       if (!achouInicio) continue;
 
-      if (_todasCelulasAlcCallable(bloqueado, startR, startC)) {
+      if (_faseConcluivel(bloqueado, startR, startC)) {
         return FaseGerada11a20(
           numeroFase: faseClamp,
           capitulo: capitulo,
@@ -217,19 +216,26 @@ class GeradorFase11a20 {
     return matriz;
   }
 
-  static bool _todasCelulasAlcCallable(List<List<bool>> bloqueado, int sr, int sc) {
+  static bool _faseConcluivel(List<List<bool>> bloqueado, int sr, int sc) {
+    final h = bloqueado.length;
+    final w = bloqueado[0].length;
     int totalLivres = 0;
-    for (final row in bloqueado) {
-      for (final cell in row) {
-        if (!cell) totalLivres++;
+
+    for (int r = 0; r < h; r++) {
+      for (int c = 0; c < w; c++) {
+        if (!bloqueado[r][c]) totalLivres++;
       }
     }
+    if (totalLivres == 0) return false;
 
-    final visitado = List.generate(bloqueado.length, (_) => List.filled(bloqueado[0].length, false));
+    final pintado = List.generate(h, (_) => List.filled(w, false));
+    final visitadoParada = List.generate(h, (_) => List.filled(w, false));
     final fila = Queue<(int, int)>();
-    visitado[sr][sc] = true;
+
+    pintado[sr][sc] = true;
+    visitadoParada[sr][sc] = true;
     fila.add((sr, sc));
-    int alcancados = 1;
+    int pintadasCont = 1;
 
     const dirs = [
       (-1, 0),
@@ -240,28 +246,36 @@ class GeradorFase11a20 {
 
     while (fila.isNotEmpty) {
       final (r, c) = fila.removeFirst();
+
       for (final (dr, dc) in dirs) {
         int nr = r;
         int nc = c;
+        bool moveu = false;
+
         while (true) {
           final nextR = nr + dr;
           final nextC = nc + dc;
-          if (nextR < 0 || nextC < 0 || nextR >= bloqueado.length || nextC >= bloqueado[0].length) {
-            break;
-          }
+          if (nextR < 0 || nextC < 0 || nextR >= h || nextC >= w) break;
           if (bloqueado[nextR][nextC]) break;
+
           nr = nextR;
           nc = nextC;
-          if (!visitado[nr][nc]) {
-            visitado[nr][nc] = true;
-            alcancados++;
-            fila.add((nr, nc));
+          moveu = true;
+
+          if (!pintado[nr][nc]) {
+            pintado[nr][nc] = true;
+            pintadasCont++;
           }
+        }
+
+        if (moveu && !visitadoParada[nr][nc]) {
+          visitadoParada[nr][nc] = true;
+          fila.add((nr, nc));
         }
       }
     }
 
-    return alcancados == totalLivres;
+    return pintadasCont == totalLivres;
   }
 }
 
