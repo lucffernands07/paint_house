@@ -1,7 +1,281 @@
+import 'package:flutter/material.dart';
+
+enum FerramentaBonus { nenhuma, ar, janela2x }
+
+class DirecaoSeta {
+  final int dr, dc, codigo;
+  final String rotulo;
+  const DirecaoSeta({required this.dr, required this.dc, required this.codigo, required this.rotulo});
+}
+
+const List<DirecaoSeta> direcoesSeta = [
+  DirecaoSeta(dr: 0, dc: 1, codigo: 50, rotulo: 'Direita'),
+  DirecaoSeta(dr: 0, dc: -1, codigo: 51, rotulo: 'Esquerda'),
+  DirecaoSeta(dr: 1, dc: 0, codigo: 52, rotulo: 'Baixo'),
+  DirecaoSeta(dr: -1, dc: 0, codigo: 53, rotulo: 'Cima'),
+];
+
+Widget _estrelas(int n, {double tam = 48, double gap = 6}) => Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(
+        3,
+        (i) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: gap),
+          child: Icon(
+            Icons.star_rounded,
+            size: tam > 30 && i == 1 ? tam * 1.25 : tam,
+            color: i < n ? const Color(0xFFFBBF24) : const Color(0xFFE5E7EB),
+          ),
+        ),
+      ),
+    );
+
+Widget _moedaBadge(int valor, {String prefixo = ''}) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.monetization_on, color: Color(0xFFF59E0B), size: 20),
+          const SizedBox(width: 6),
+          Text('$prefixo$valor',
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF3F2E26))),
+        ],
+      ),
+    );
+
+class _JanelaPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final full = Offset.zero & size;
+    canvas.drawRRect(RRect.fromRectAndRadius(full, const Radius.circular(4)),
+        Paint()..color = const Color(0xFF2B3554));
+    final vidro = full.deflate(size.width * 0.15);
+    canvas.drawRect(vidro, Paint()..color = const Color(0xFF9EC5F8));
+    final reflexo = Path()
+      ..moveTo(vidro.left + vidro.width * 0.2, vidro.bottom)
+      ..lineTo(vidro.left + vidro.width * 0.55, vidro.bottom)
+      ..lineTo(vidro.right - vidro.width * 0.15, vidro.top)
+      ..lineTo(vidro.left + vidro.width * 0.45, vidro.top)
+      ..close();
+    canvas.drawPath(reflexo, Paint()..color = const Color(0x88FFFFFF));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class MenuFase extends StatelessWidget {
+  final int moedas, qtdAr, qtdJanela2x, indiceSeta;
+  final bool horizontal;
+  final FerramentaBonus ferramenta;
+  final VoidCallback onAlternarOrientacao, onAlternarSeta, onSelecionarAr, onSelecionarJanela2x, onAbrirFases, onAbrirLoja;
+
+  const MenuFase({
+    super.key,
+    required this.moedas,
+    required this.qtdAr,
+    required this.qtdJanela2x,
+    required this.horizontal,
+    required this.indiceSeta,
+    required this.ferramenta,
+    required this.onAlternarOrientacao,
+    required this.onAlternarSeta,
+    required this.onSelecionarAr,
+    required this.onSelecionarJanela2x,
+    required this.onAbrirFases,
+    required this.onAbrirLoja,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: Color(0xFFFBBF24),
+        border: Border(top: BorderSide(color: Color(0xFFD97706), width: 2)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (ferramenta != FerramentaBonus.nenhuma)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text('Toque na grade',
+                    style: TextStyle(color: Color(0xFF1F2937), fontSize: 13, fontWeight: FontWeight.w700)),
+                TextButton(
+                  onPressed: onAlternarOrientacao,
+                  child: Text(horizontal ? 'Horizontal' : 'Vertical',
+                      style: const TextStyle(color: Color(0xFF1E3A8A), fontSize: 13, fontWeight: FontWeight.bold)),
+                ),
+                if (ferramenta == FerramentaBonus.ar)
+                  TextButton(
+                    onPressed: onAlternarSeta,
+                    child: Text('Seta: ${direcoesSeta[indiceSeta].rotulo}',
+                        style: const TextStyle(color: Color(0xFF0369A1), fontSize: 13, fontWeight: FontWeight.bold)),
+                  ),
+              ],
+            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _item('Ar ($qtdAr)', ferramenta == FerramentaBonus.ar, onSelecionarAr,
+                  img: 'icons/bonus-object.png', icone: Icons.ac_unit),
+              _item('Janela ($qtdJanela2x)', ferramenta == FerramentaBonus.janela2x, onSelecionarJanela2x,
+                  custom: CustomPaint(size: const Size(32, 32), painter: _JanelaPainter())),
+              _item('Fases', false, onAbrirFases, icone: Icons.grid_view_rounded),
+              _item('Loja ($moedas)', false, onAbrirLoja, icone: Icons.storefront),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _item(String rotulo, bool ativo, VoidCallback onTap, {String? img, IconData? icone, Widget? custom}) {
+    const base = Color(0xFF1F2937);
+    const ativaCor = Color(0xFF0369A1);
+    final cor = ativo ? ativaCor : base;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: ativo ? 0.55 : 0.28),
+                borderRadius: BorderRadius.circular(10),
+                border: ativo ? Border.all(color: ativaCor, width: 1.5) : null,
+              ),
+              child: custom ??
+                  (img != null
+                      ? Image.network(img,
+                          width: 34,
+                          height: 34,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => Icon(icone, color: cor, size: 32))
+                      : Icon(icone, color: cor, size: 32)),
+            ),
+            const SizedBox(height: 4),
+            Text(rotulo, style: TextStyle(color: cor, fontSize: 12, fontWeight: FontWeight.w800)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class TelaConclusaoFase extends StatelessWidget {
+  final int faseConcluida, estrelas, moedasGanhas, moedasTotais;
+  final VoidCallback onProximaFase, onRepetir, onVoltarInicio;
+
+  const TelaConclusaoFase({
+    super.key,
+    required this.faseConcluida,
+    required this.estrelas,
+    required this.moedasGanhas,
+    required this.moedasTotais,
+    required this.onProximaFase,
+    required this.onRepetir,
+    required this.onVoltarInicio,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: const Color(0xFFFAF6F0).withValues(alpha: 0.96),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      child: SafeArea(
+        child: Column(
+          children: [
+            Align(alignment: Alignment.centerRight, child: _moedaBadge(moedasTotais)),
+            const Spacer(),
+            _estrelas(estrelas),
+            const SizedBox(height: 12),
+            Text('FASE $faseConcluida',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Color(0xFF78685E))),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444),
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: const [BoxShadow(color: Color(0xFFB91C1C), offset: Offset(0, 5))],
+              ),
+              child: const Icon(Icons.sentiment_satisfied_alt, color: Colors.white, size: 36),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF59E0B),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: const [BoxShadow(color: Color(0xFFB45309), offset: Offset(0, 4))],
+              ),
+              child: const Text('Concluída!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(height: 14),
+            _moedaBadge(moedasGanhas, prefixo: '+'),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFEF4444),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: onProximaFase,
+                child: const Text('Próxima fase', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                _btn(Icons.refresh, onRepetir),
+                const SizedBox(width: 12),
+                _btn(Icons.home, onVoltarInicio),
+              ],
+            ),
+            const Spacer(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _btn(IconData icone, VoidCallback onTap) => Expanded(
+        child: SizedBox(
+          height: 50,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: const Color(0xFF4B5563),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: onTap,
+            child: Icon(icone, size: 26),
+          ),
+        ),
+      );
+}
+
 class TelaSelecaoFases extends StatelessWidget {
-  final int totalFases;
-  final int faseAtual;
-  final int maiorFaseLiberada;
+  final int totalFases, faseAtual, maiorFaseLiberada;
   final Map<int, int> estrelasPorFase;
   final ValueChanged<int> onSelecionarFase;
   final VoidCallback onFechar;
@@ -28,10 +302,8 @@ class TelaSelecaoFases extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  const Text(
-                    'Fases',
-                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF4A2E2B)),
-                  ),
+                  const Text('Fases',
+                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF4A2E2B))),
                   Align(
                     alignment: Alignment.centerRight,
                     child: InkWell(
@@ -40,11 +312,7 @@ class TelaSelecaoFases extends StatelessWidget {
                       child: Container(
                         width: 42,
                         height: 42,
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [BoxShadow(color: Color(0x18000000), blurRadius: 6)],
-                        ),
+                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
                         child: const Icon(Icons.close, color: Color(0xFF4B5563)),
                       ),
                     ),
@@ -63,52 +331,45 @@ class TelaSelecaoFases extends StatelessWidget {
                 ),
                 itemCount: totalFases,
                 itemBuilder: (ctx, idx) {
-                  final numero = idx + 1;
-                  final liberada = numero <= maiorFaseLiberada;
-                  final estrelas = estrelasPorFase[numero] ?? 0;
-                  final ehAtual = numero == faseAtual;
-
-                  final corFundo = !liberada
+                  final n = idx + 1;
+                  final livre = n <= maiorFaseLiberada;
+                  final est = estrelasPorFase[n] ?? 0;
+                  final atual = n == faseAtual;
+                  final fundo = !livre
                       ? const Color(0xFFE5E7EB)
-                      : ehAtual
+                      : atual
                           ? const Color(0xFFEF4444)
-                          : estrelas > 0
+                          : est > 0
                               ? Colors.white
                               : const Color(0xFFF3EFEA);
-                  final corTexto = !liberada
+                  final texto = !livre
                       ? const Color(0xFF9CA3AF)
-                      : ehAtual
+                      : atual
                           ? Colors.white
-                          : estrelas > 0
+                          : est > 0
                               ? const Color(0xFF3F2E26)
                               : const Color(0xFF8C7A70);
 
                   return InkWell(
-                    onTap: liberada ? () => onSelecionarFase(numero) : null,
+                    onTap: livre ? () => onSelecionarFase(n) : null,
                     borderRadius: BorderRadius.circular(16),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: corFundo,
+                        color: fundo,
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
-                          BoxShadow(
-                            color: ehAtual ? const Color(0xFFB91C1C) : const Color(0x1A000000),
-                            offset: const Offset(0, 4),
-                          ),
+                          BoxShadow(color: atual ? const Color(0xFFB91C1C) : const Color(0x1A000000), offset: const Offset(0, 4)),
                         ],
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            '$numero',
-                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: corTexto),
-                          ),
+                          Text('$n', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: texto)),
                           const SizedBox(height: 4),
-                          if (!liberada)
+                          if (!livre)
                             const Icon(Icons.lock_rounded, size: 17, color: Color(0xFF9CA3AF))
-                          else if (estrelas > 0)
-                            _estrelasRow(estrelas, tamanho: 15, espaco: 1)
+                          else if (est > 0)
+                            _estrelas(est, tam: 15, gap: 1)
                           else
                             const SizedBox(height: 17),
                         ],
@@ -123,4 +384,81 @@ class TelaSelecaoFases extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> abrirLojaMenuFase({
+  required BuildContext context,
+  required int moedas,
+  required int qtdAr,
+  required int qtdJanela2x,
+  required void Function(int novoSaldo, int novoAr, int novaJanela) onAtualizarEstado,
+  required Future<void> Function(bool isAr) onVerVideo,
+}) {
+  int saldo = moedas, ar = qtdAr, jan = qtdJanela2x;
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: const Color(0xFF374151),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setModal) {
+        void comprar(int preco, VoidCallback fn) {
+          if (saldo < preco) return;
+          saldo -= preco;
+          fn();
+          onAtualizarEstado(saldo, ar, jan);
+          setModal(() {});
+        }
+
+        Widget card(String tit, int qtd, int preco, VoidCallback onComprar, Future<void> Function() onVideo) =>
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: const Color(0xFF4B5563), borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tit, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                        Text('Disponível: $qtd', style: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  ElevatedButton(onPressed: saldo >= preco ? onComprar : null, child: Text('$preco m')),
+                  const SizedBox(width: 6),
+                  FilledButton.tonal(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await onVideo();
+                    },
+                    child: const Text('Vídeo +1'),
+                  ),
+                ],
+              ),
+            );
+
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Loja de Objetos',
+                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text('Moedas: $saldo',
+                      style: const TextStyle(color: Color(0xFFFBBF24), fontWeight: FontWeight.bold)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              card('Ar-Condicionado (2 blocos)', ar, 25, () => comprar(25, () => ar++), () => onVerVideo(true)),
+              const SizedBox(height: 8),
+              card('Janela Dupla (2 blocos)', jan, 20, () => comprar(20, () => jan++), () => onVerVideo(false)),
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }
