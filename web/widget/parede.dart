@@ -1,528 +1,511 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
-import '../capitulos/fase11a20.dart';
-import '../capitulos/fase1a10.dart';
-import '../widget/cenario.dart';
-import '../widget/parede.dart';
 
-enum _Ferramenta { nenhuma, ar, janela2x }
-
-class GameScreen extends StatefulWidget {
+class Parede extends StatelessWidget {
+  final int linhas;
+  final int colunas;
+  final List<List<int>> grade;
+  final List<List<bool>> pintado;
+  final int pincelLinha;
+  final int pincelColuna;
+  final Color corTinta;
   final int capitulo;
-  final int blocoFases;
+  final double tamanhoCelula;
 
-  const GameScreen({
+  const Parede({
     super.key,
-    required this.capitulo,
-    required this.blocoFases,
+    this.linhas = 7,
+    this.colunas = 6,
+    required this.grade,
+    required this.pintado,
+    required this.pincelLinha,
+    required this.pincelColuna,
+    this.corTinta = const Color(0xFF0099FF),
+    this.capitulo = 1,
+    required this.tamanhoCelula,
   });
 
   @override
-  State<GameScreen> createState() => _GameScreenState();
-}
+  Widget build(BuildContext context) {
+    final larguraGrade = colunas * tamanhoCelula;
+    final alturaGrade = linhas * tamanhoCelula;
+    final alturaTelhado = tamanhoCelula * 0.72;
+    final mostrarPincel = pincelLinha >= 0 &&
+        pincelLinha < linhas &&
+        pincelColuna >= 0 &&
+        pincelColuna < colunas;
 
-class _GameScreenState extends State<GameScreen> {
-  static const int linhas = 7;
-  static const int colunas = 6;
-
-  // 0 = direita, 1 = esquerda, 2 = baixo, 3 = cima
-  static const List<(int dr, int dc, int codigo, String rotulo)> _direcoesSeta = [
-    (0, 1, 50, 'Direita'),
-    (0, -1, 51, 'Esquerda'),
-    (1, 0, 52, 'Baixo'),
-    (-1, 0, 53, 'Cima'),
-  ];
-
-  int faseAtual = 1;
-  late List<List<int>> grade;
-  late List<List<bool>> pintado;
-  late int pincelLinha;
-  late int pincelColuna;
-  bool _fezPrimeiroDeslize = false;
-  Offset? _inicioToque;
-  bool _moveuNoToque = false;
-
-  int _moedas = 50;
-  int _qtdAr = 1;
-  int _qtdJanela2x = 1;
-  bool _horizontal = true;
-  int _indiceSeta = 0;
-  _Ferramenta _ferramenta = _Ferramenta.nenhuma;
-
-  @override
-  void initState() {
-    super.initState();
-    _carregarFase(1);
-  }
-
-  void _carregarFase(int numeroFase) {
-    final faseValida = ((numeroFase - 1) % 10) + 1;
-    final mapa = widget.blocoFases == 2
-        ? GeradorFase11a20.obterFase(faseValida, linhas: linhas, colunas: colunas)
-        : GeradorFase1a10.obterFase(faseValida, linhas: linhas, colunas: colunas);
-
-    final novaGrade = List.generate(
-      linhas,
-      (r) => List.generate(colunas, (c) => r < mapa.length && c < mapa[r].length ? mapa[r][c] : 0),
-    );
-
-    int inicioR = 0;
-    int inicioC = 0;
-    for (int r = 0; r < linhas; r++) {
-      final c = novaGrade[r].indexOf(0);
-      if (c != -1) {
-        inicioR = r;
-        inicioC = c;
-        break;
-      }
-    }
-
-    setState(() {
-      faseAtual = faseValida;
-      grade = novaGrade;
-      pintado = List.generate(linhas, (_) => List.filled(colunas, false));
-      pincelLinha = inicioR;
-      pincelColuna = inicioC;
-      _fezPrimeiroDeslize = false;
-      _ferramenta = _Ferramenta.nenhuma;
-    });
-  }
-
-  bool _bloqueado(int r, int c) =>
-      r < 0 || r >= linhas || c < 0 || c >= colunas || grade[r][c] != 0;
-
-  (int dr, int dc)? _setaAdjacente(int r, int c) {
-    for (final dir in _direcoesSeta) {
-      final nr = r + dir.dr;
-      final nc = c + dir.dc;
-      if (nr >= 0 && nr < linhas && nc >= 0 && nc < colunas && grade[nr][nc] == dir.codigo) {
-        return (dir.dr, dir.dc);
-      }
-    }
-    return null;
-  }
-
-  void _deslizar(int dr, int dc) {
-    int r = pincelLinha;
-    int c = pincelColuna;
-    int dirAtualDr = dr;
-    int dirAtualDc = dc;
-    bool andou = false;
-    int segurancaEmpurroes = 0;
-
-    if (!_fezPrimeiroDeslize && !_bloqueado(r, c)) {
-      pintado[r][c] = true;
-      _fezPrimeiroDeslize = true;
-    }
-
-    while (segurancaEmpurroes < 12) {
-      bool moveuNesseTrecho = false;
-      while (!_bloqueado(r + dirAtualDr, c + dirAtualDc)) {
-        r += dirAtualDr;
-        c += dirAtualDc;
-        pintado[r][c] = true;
-        andou = true;
-        moveuNesseTrecho = true;
-      }
-
-      // Se bateu num obstáculo/borda e está encostado num ar-condicionado com seta,
-      // empurra a tinta na direção da seta (evitando repetir a mesma direção sem andar)
-      final proxSeta = _setaAdjacente(r, c);
-      if (proxSeta != null &&
-          (proxSeta.$1 != dirAtualDr || proxSeta.$2 != dirAtualDc) &&
-          !_bloqueado(r + proxSeta.$1, c + proxSeta.$2)) {
-        dirAtualDr = proxSeta.$1;
-        dirAtualDc = proxSeta.$2;
-        segurancaEmpurroes++;
-        continue;
-      }
-
-      if (!moveuNesseTrecho && segurancaEmpurroes == 0) break;
-      break;
-    }
-
-    if (!andou) return;
-    setState(() {
-      pincelLinha = r;
-      pincelColuna = c;
-    });
-
-    if (_contagemPintura().$1 >= _contagemPintura().$2) {
-      Future.delayed(const Duration(milliseconds: 350), () {
-        if (!mounted) return;
-        _moedas += 15;
-        _carregarFase(faseAtual + 1);
-      });
-    }
-  }
-
-  (int pintadas, int pintaveis) _contagemPintura() {
-    int pintaveis = 0;
-    int pintadas = 0;
-    for (int r = 0; r < linhas; r++) {
-      for (int c = 0; c < colunas; c++) {
-        if (grade[r][c] == 0) {
-          pintaveis++;
-          if (pintado[r][c]) pintadas++;
-        }
-      }
-    }
-    return (pintadas, pintaveis == 0 ? 1 : pintaveis);
-  }
-
-  int _percentualPintado() {
-    if (!_fezPrimeiroDeslize) return 0;
-    final (pintadas, pintaveis) = _contagemPintura();
-    return ((pintadas * 100) / pintaveis).round();
-  }
-
-  void _colocarBonus(int r1, int c1) {
-    final r2 = _horizontal ? r1 : r1 + 1;
-    final c2 = _horizontal ? c1 + 1 : c1;
-    final isAr = _ferramenta == _Ferramenta.ar;
-    final qtdAtual = isAr ? _qtdAr : _qtdJanela2x;
-
-    if (qtdAtual <= 0 || r1 < 0 || c1 < 0 || r2 >= linhas || c2 >= colunas) {
-      _aviso('Sem espaço para os 2 blocos nessa posição.');
-      return;
-    }
-
-    final ocupaPincel = (r1 == pincelLinha && c1 == pincelColuna) ||
-        (r2 == pincelLinha && c2 == pincelColuna);
-    if (grade[r1][c1] != 0 || grade[r2][c2] != 0 || ocupaPincel) {
-      _aviso('Escolha 2 células livres sem o pincel.');
-      return;
-    }
-
-    final codigo = isAr ? _direcoesSeta[_indiceSeta].codigo : 7;
-    setState(() {
-      grade[r1][c1] = codigo;
-      grade[r2][c2] = codigo;
-      if (isAr) {
-        _qtdAr--;
-      } else {
-        _qtdJanela2x--;
-      }
-      _ferramenta = _Ferramenta.nenhuma;
-    });
-  }
-
-  void _aviso(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  Future<void> _verVideo(bool isAr) async {
-    _aviso('Exibindo vídeo recompensado...');
-    await Future.delayed(const Duration(seconds: 2));
-    if (!mounted) return;
-    setState(() {
-      if (isAr) {
-        _qtdAr++;
-      } else {
-        _qtdJanela2x++;
-      }
-    });
-    _aviso(isAr ? '+1 Ar-Condicionado liberado!' : '+1 Janela Dupla liberada!');
-  }
-
-  void _alternarFerramenta(_Ferramenta alvo, int qtd, bool isAr) {
-    if (_ferramenta == alvo) {
-      setState(() => _ferramenta = _Ferramenta.nenhuma);
-    } else if (qtd > 0) {
-      setState(() => _ferramenta = alvo);
-    } else {
-      _verVideo(isAr);
-    }
-  }
-
-  void _abrirLoja() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFF374151),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModal) {
-          void comprar(int preco, VoidCallback darItem) {
-            if (_moedas < preco) return;
-            setState(() {
-              _moedas -= preco;
-              darItem();
-            });
-            setModal(() {});
-          }
-
-          return Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Loja de Objetos',
-                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      'Moedas: $_moedas',
-                      style: const TextStyle(color: Color(0xFFFBBF24), fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _cardLoja('Ar-Condicionado (2 blocos)', _qtdAr, 25,
-                    () => comprar(25, () => _qtdAr++), () async {
-                  Navigator.pop(ctx);
-                  await _verVideo(true);
-                }),
-                const SizedBox(height: 8),
-                _cardLoja('Janela Dupla (2 blocos)', _qtdJanela2x, 20,
-                    () => comprar(20, () => _qtdJanela2x++), () async {
-                  Navigator.pop(ctx);
-                  await _verVideo(false);
-                }),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _cardLoja(
-    String titulo,
-    int qtd,
-    int preco,
-    VoidCallback onComprar,
-    VoidCallback onVideo,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF4B5563),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(titulo, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                Text('Disponível: $qtd', style: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 12)),
-              ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: larguraGrade + 28,
+          height: alturaTelhado + 16,
+          child: CustomPaint(
+            painter: _TelhadoPainter(
+              larguraCorpo: larguraGrade,
+              alturaTelhado: alturaTelhado,
+              isNoite: capitulo == 3,
             ),
           ),
-          ElevatedButton(onPressed: _moedas >= preco ? onComprar : null, child: Text('$preco m')),
-          const SizedBox(width: 6),
-          FilledButton.tonal(onPressed: onVideo, child: const Text('Vídeo +1')),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = _percentualPintado();
-    final corTinta = CenarioTema.porCapitulo(widget.capitulo).corTintaPadrao;
-
-    return Scaffold(
-      body: CenarioWidget(
-        capitulo: widget.capitulo,
-        child: SafeArea(
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back, color: Color(0xFF222831)),
-                  ),
-                  Text(
-                    'Cap. ${widget.capitulo} • Fase $faseAtual',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF222831)),
-                  ),
-                  IconButton(
-                    onPressed: () => _carregarFase(faseAtual),
-                    icon: const Icon(Icons.refresh, color: Color(0xFF222831)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              SizedBox(
-                width: 240,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: pct / 100,
-                    minHeight: 8,
-                    backgroundColor: Colors.white.withValues(alpha: 0.55),
-                    valueColor: AlwaysStoppedAnimation<Color>(corTinta),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Pintado: $pct%',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF222831)),
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final maxW = (constraints.maxWidth - 85) / colunas;
-                    final maxH = (constraints.maxHeight - 165) / linhas;
-                    final celula = (maxW < maxH ? maxW : maxH).clamp(32.0, 42.0);
-                    final larguraGrade = colunas * celula;
-                    final alturaGrade = linhas * celula;
-                    final topoGradeY = (constraints.maxHeight - (alturaGrade + celula * 0.72 + 26)) / 2 +
-                        (celula * 0.72 + 16);
-
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapUp: (d) {
-                        if (_ferramenta == _Ferramenta.nenhuma) return;
-                        final esqX = (constraints.maxWidth - larguraGrade) / 2;
-                        _colocarBonus(
-                          ((d.localPosition.dy - topoGradeY) / celula).floor(),
-                          ((d.localPosition.dx - esqX) / celula).floor(),
-                        );
-                      },
-                      onPanStart: (d) {
-                        if (_ferramenta != _Ferramenta.nenhuma) return;
-                        _inicioToque = d.localPosition;
-                        _moveuNoToque = false;
-                      },
-                      onPanUpdate: (d) {
-                        if (_ferramenta != _Ferramenta.nenhuma || _moveuNoToque || _inicioToque == null) return;
-                        final delta = d.localPosition - _inicioToque!;
-                        if (delta.distance < 18) return;
-                        _moveuNoToque = true;
-                        if (delta.dx.abs() > delta.dy.abs()) {
-                          _deslizar(0, delta.dx > 0 ? 1 : -1);
-                        } else {
-                          _deslizar(delta.dy > 0 ? 1 : -1, 0);
-                        }
-                      },
-                      onPanEnd: (_) {
-                        _inicioToque = null;
-                        _moveuNoToque = false;
-                      },
-                      child: Stack(
-                        children: [
-                          Center(
-                            child: Parede(
-                              linhas: linhas,
-                              colunas: colunas,
-                              grade: grade,
-                              pintado: pintado,
-                              pincelLinha: pincelLinha,
-                              pincelColuna: pincelColuna,
-                              corTinta: corTinta,
-                              capitulo: widget.capitulo,
-                              tamanhoCelula: celula,
-                            ),
-                          ),
-                          if (_ferramenta != _Ferramenta.nenhuma)
-                            Positioned(
-                              left: (constraints.maxWidth - larguraGrade) / 2,
-                              top: topoGradeY,
-                              width: larguraGrade,
-                              height: alturaGrade,
-                              child: IgnorePointer(
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    border: Border.all(color: const Color(0xFF16A34A), width: 2),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Container(
-                width: double.infinity,
-                color: const Color(0xFF4B5563),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_ferramenta != _Ferramenta.nenhuma)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text('Toque na grade', style: TextStyle(color: Colors.white, fontSize: 12)),
-                          TextButton(
-                            onPressed: () => setState(() => _horizontal = !_horizontal),
-                            child: Text(
-                              _horizontal ? 'Horizontal' : 'Vertical',
-                              style: const TextStyle(color: Color(0xFFFBBF24), fontSize: 12),
-                            ),
-                          ),
-                          if (_ferramenta == _Ferramenta.ar)
-                            TextButton(
-                              onPressed: () => setState(
-                                () => _indiceSeta = (_indiceSeta + 1) % _direcoesSeta.length,
-                              ),
-                              child: Text(
-                                'Seta: ${_direcoesSeta[_indiceSeta].rotulo}',
-                                style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 12),
-                              ),
-                            ),
-                        ],
-                      ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _btnMenu('icons/bonus-object.png', Icons.ac_unit, 'Ar ($_qtdAr)',
-                            _ferramenta == _Ferramenta.ar, () => _alternarFerramenta(_Ferramenta.ar, _qtdAr, true)),
-                        _btnMenu(null, Icons.window, 'Janela 2x ($_qtdJanela2x)',
-                            _ferramenta == _Ferramenta.janela2x,
-                            () => _alternarFerramenta(_Ferramenta.janela2x, _qtdJanela2x, false)),
-                        _btnMenu(null, Icons.storefront, 'Loja ($_moedas)', false, _abrirLoja),
-                      ],
-                    ),
-                  ],
-                ),
+        ),
+        Container(
+          width: larguraGrade,
+          height: alturaGrade,
+          decoration: BoxDecoration(
+            color: capitulo == 3 ? const Color(0xFF232C42) : const Color(0xFFF7F7F7),
+            border: Border.all(color: const Color(0xFFD8DCE2), width: 2),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x26000000),
+                blurRadius: 10,
+                offset: Offset(0, 6),
               ),
             ],
           ),
+          child: Stack(
+            children: [
+              CustomPaint(
+                size: Size(larguraGrade, alturaGrade),
+                painter: _ParedePainter(
+                  linhas: linhas,
+                  colunas: colunas,
+                  grade: grade,
+                  pintado: pintado,
+                  corTinta: corTinta,
+                  tamanhoCelula: tamanhoCelula,
+                ),
+              ),
+              if (mostrarPincel)
+                Positioned(
+                  left: pincelColuna * tamanhoCelula - tamanhoCelula * 0.12,
+                  top: pincelLinha * tamanhoCelula - tamanhoCelula * 0.12,
+                  width: tamanhoCelula * 1.24,
+                  height: tamanhoCelula * 1.24,
+                  child: IgnorePointer(
+                    child: Image.network(
+                      'icons/pincel-512.png',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => CustomPaint(
+                        painter: _PincelFallbackPainter(corTinta: corTinta),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
+        Container(
+          width: larguraGrade + 16,
+          height: 10,
+          decoration: BoxDecoration(
+            color: const Color(0xFFDCE1E7),
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TelhadoPainter extends CustomPainter {
+  final double larguraCorpo;
+  final double alturaTelhado;
+  final bool isNoite;
+
+  _TelhadoPainter({
+    required this.larguraCorpo,
+    required this.alturaTelhado,
+    required this.isNoite,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centroX = size.width / 2;
+    final baseY = size.height - 2;
+    final topoY = baseY - alturaTelhado;
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(centroX - larguraCorpo * 0.34, topoY - 12, 18, 16),
+        const Radius.circular(2),
       ),
+      Paint()..color = const Color(0xFFA8B0BA),
+    );
+
+    final sombraPath = Path()
+      ..moveTo(centroX - larguraCorpo * 0.5 - 12, baseY - 10)
+      ..lineTo(centroX + larguraCorpo * 0.5 + 12, baseY - 10)
+      ..lineTo(centroX + larguraCorpo * 0.5 + 2, baseY)
+      ..lineTo(centroX - larguraCorpo * 0.5 - 2, baseY)
+      ..close();
+    canvas.drawPath(sombraPath, Paint()..color = const Color(0xFF1A2038));
+
+    final telhadoColor = isNoite ? const Color(0xFF1B243B) : const Color(0xFF2B3554);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          centroX - larguraCorpo * 0.5 - 14,
+          topoY,
+          larguraCorpo + 28,
+          alturaTelhado - 8,
+        ),
+        const Radius.circular(4),
+      ),
+      Paint()..color = telhadoColor,
     );
   }
 
-  Widget _btnMenu(String? img, IconData icone, String rotulo, bool ativo, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: ativo ? const Color(0xFF1F2937) : const Color(0xFF6B7280),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: ativo ? const Color(0xFFFBBF24) : const Color(0xFF9CA3AF),
-            width: ativo ? 2 : 1,
-          ),
+  @override
+  bool shouldRepaint(covariant _TelhadoPainter oldDelegate) =>
+      oldDelegate.larguraCorpo != larguraCorpo ||
+      oldDelegate.alturaTelhado != alturaTelhado ||
+      oldDelegate.isNoite != isNoite;
+}
+
+class _ParedePainter extends CustomPainter {
+  final int linhas;
+  final int colunas;
+  final List<List<int>> grade;
+  final List<List<bool>> pintado;
+  final Color corTinta;
+  final double tamanhoCelula;
+
+  _ParedePainter({
+    required this.linhas,
+    required this.colunas,
+    required this.grade,
+    required this.pintado,
+    required this.corTinta,
+    required this.tamanhoCelula,
+  });
+
+  static bool _ehArCondicionado(int tipo) => tipo == 5 || (tipo >= 50 && tipo <= 53);
+
+  static double _anguloSeta(int tipo) {
+    return switch (tipo) {
+      51 => pi,
+      52 => pi / 2,
+      53 => -pi / 2,
+      _ => 0,
+    };
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tintaPaint = Paint()..color = corTinta;
+    final respingoPaint = Paint()..color = corTinta.withValues(alpha: 0.75);
+
+    for (int r = 0; r < linhas; r++) {
+      for (int c = 0; c < colunas; c++) {
+        if (r < pintado.length && c < pintado[r].length && pintado[r][c]) {
+          final rect = Rect.fromLTWH(
+            c * tamanhoCelula,
+            r * tamanhoCelula,
+            tamanhoCelula + 0.6,
+            tamanhoCelula + 0.6,
+          );
+          canvas.drawRect(rect, tintaPaint);
+
+          if ((r + c) % 2 == 0) {
+            canvas.drawCircle(
+              Offset(rect.left + tamanhoCelula * 0.25, rect.top + tamanhoCelula * 0.25),
+              tamanhoCelula * 0.055,
+              respingoPaint,
+            );
+          }
+          if ((r * 3 + c) % 3 == 0) {
+            canvas.drawCircle(
+              Offset(rect.right - tamanhoCelula * 0.22, rect.bottom - tamanhoCelula * 0.24),
+              tamanhoCelula * 0.045,
+              respingoPaint,
+            );
+          }
+        }
+      }
+    }
+
+    final visitadoBloco = List.generate(linhas, (_) => List.filled(colunas, false));
+
+    for (int r = 0; r < linhas; r++) {
+      for (int c = 0; c < colunas; c++) {
+        if (visitadoBloco[r][c]) continue;
+        final tipo = (r < grade.length && c < grade[r].length) ? grade[r][c] : 0;
+        final rect = Rect.fromLTWH(
+          c * tamanhoCelula,
+          r * tamanhoCelula,
+          tamanhoCelula,
+          tamanhoCelula,
+        );
+
+        if (tipo == 1) {
+          visitadoBloco[r][c] = true;
+          _desenharMadeira(canvas, rect);
+        } else if (tipo == 2) {
+          visitadoBloco[r][c] = true;
+          _desenharJanela(canvas, rect);
+        } else if (tipo == 3) {
+          visitadoBloco[r][c] = true;
+          _desenharJardineira(canvas, rect);
+        } else if (tipo == 4) {
+          visitadoBloco[r][c] = true;
+          _desenharRalo(canvas, rect);
+        } else if (_ehArCondicionado(tipo)) {
+          if (c + 1 < colunas &&
+              _ehArCondicionado(grade[r][c + 1]) &&
+              !visitadoBloco[r][c + 1]) {
+            visitadoBloco[r][c] = true;
+            visitadoBloco[r][c + 1] = true;
+            _desenharArCondicionado(
+              canvas,
+              Rect.fromLTWH(c * tamanhoCelula, r * tamanhoCelula, tamanhoCelula * 2, tamanhoCelula),
+              anguloSeta: _anguloSeta(tipo),
+            );
+          } else if (r + 1 < linhas &&
+              _ehArCondicionado(grade[r + 1][c]) &&
+              !visitadoBloco[r + 1][c]) {
+            visitadoBloco[r][c] = true;
+            visitadoBloco[r + 1][c] = true;
+            _desenharArCondicionado(
+              canvas,
+              Rect.fromLTWH(c * tamanhoCelula, r * tamanhoCelula, tamanhoCelula, tamanhoCelula * 2),
+              anguloSeta: _anguloSeta(tipo),
+            );
+          } else {
+            visitadoBloco[r][c] = true;
+            _desenharArCondicionado(canvas, rect, anguloSeta: _anguloSeta(tipo));
+          }
+        } else if (tipo == 60 || tipo == 61) {
+          final isCinza = tipo == 61;
+          if (r + 1 < linhas && grade[r + 1][c] == tipo && !visitadoBloco[r + 1][c]) {
+            visitadoBloco[r][c] = true;
+            visitadoBloco[r + 1][c] = true;
+            _desenharPorta(
+              canvas,
+              Rect.fromLTWH(c * tamanhoCelula, r * tamanhoCelula, tamanhoCelula, tamanhoCelula * 2),
+              isCinza: isCinza,
+            );
+          } else {
+            visitadoBloco[r][c] = true;
+            _desenharPorta(canvas, rect, isCinza: isCinza);
+          }
+        } else if (tipo == 7) {
+          if (c + 1 < colunas && grade[r][c + 1] == 7 && !visitadoBloco[r][c + 1]) {
+            visitadoBloco[r][c] = true;
+            visitadoBloco[r][c + 1] = true;
+            _desenharJanelaDupla(
+              canvas,
+              Rect.fromLTWH(c * tamanhoCelula, r * tamanhoCelula, tamanhoCelula * 2, tamanhoCelula),
+            );
+          } else if (r + 1 < linhas && grade[r + 1][c] == 7 && !visitadoBloco[r + 1][c]) {
+            visitadoBloco[r][c] = true;
+            visitadoBloco[r + 1][c] = true;
+            _desenharJanelaDupla(
+              canvas,
+              Rect.fromLTWH(c * tamanhoCelula, r * tamanhoCelula, tamanhoCelula, tamanhoCelula * 2),
+            );
+          } else {
+            visitadoBloco[r][c] = true;
+            _desenharJanelaDupla(canvas, rect);
+          }
+        }
+      }
+    }
+  }
+
+  void _desenharMadeira(Canvas canvas, Rect rect) {
+    canvas.drawRect(rect, Paint()..color = const Color(0xFFC47A3E));
+    final ripaEscura = Paint()..color = const Color(0xFF9E5A25);
+    final brilho = Paint()..color = const Color(0xFFD99052);
+    final alturaRipa = rect.height / 3;
+
+    for (int i = 0; i < 3; i++) {
+      final y = rect.top + i * alturaRipa;
+      canvas.drawRect(
+        Rect.fromLTWH(rect.left + 2, y + 1, rect.width - 4, 2),
+        brilho,
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(rect.left, y + alturaRipa - 1.5, rect.width, 1.5),
+        ripaEscura,
+      );
+    }
+  }
+
+  void _desenharJanela(Canvas canvas, Rect rect) {
+    canvas.drawRect(rect, Paint()..color = const Color(0xFF2B3554));
+    final vidro = rect.deflate(rect.width * 0.14);
+    canvas.drawRect(vidro, Paint()..color = const Color(0xFF9EC5F8));
+
+    final reflexo = Path()
+      ..moveTo(vidro.left + vidro.width * 0.2, vidro.bottom)
+      ..lineTo(vidro.left + vidro.width * 0.55, vidro.bottom)
+      ..lineTo(vidro.right - vidro.width * 0.15, vidro.top)
+      ..lineTo(vidro.left + vidro.width * 0.45, vidro.top)
+      ..close();
+    canvas.drawPath(reflexo, Paint()..color = const Color(0x66FFFFFF));
+  }
+
+  void _desenharJanelaDupla(Canvas canvas, Rect rect) {
+    canvas.drawRect(rect, Paint()..color = const Color(0xFF2B3554));
+    final metadeW = rect.width / 2;
+    for (int i = 0; i < 2; i++) {
+      final painel = Rect.fromLTWH(
+        rect.left + i * metadeW + rect.width * 0.04,
+        rect.top + rect.height * 0.12,
+        metadeW - rect.width * 0.08,
+        rect.height * 0.76,
+      );
+      canvas.drawRect(painel, Paint()..color = const Color(0xFF9EC5F8));
+    }
+  }
+
+  void _desenharArCondicionado(Canvas canvas, Rect rect, {required double anguloSeta}) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+      Paint()..color = const Color(0xFFE5E7EB),
+    );
+
+    final areaSeta = Rect.fromLTWH(
+      rect.left + rect.width * 0.06,
+      rect.top + rect.height * 0.14,
+      rect.width * 0.34,
+      rect.height * 0.72,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(areaSeta, const Radius.circular(4)),
+      Paint()..color = const Color(0xFFD1D5DB),
+    );
+
+    final raioSeta = min(areaSeta.width, areaSeta.height) * 0.34;
+    canvas.save();
+    canvas.translate(areaSeta.center.dx, areaSeta.center.dy);
+    canvas.rotate(anguloSeta);
+    final setaPaint = Paint()
+      ..color = const Color(0xFF1E6F9F)
+      ..strokeWidth = max(2.2, raioSeta * 0.28)
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawLine(
+      Offset(-raioSeta * 0.75, 0),
+      Offset(raioSeta * 0.65, 0),
+      setaPaint,
+    );
+    final ponta = Path()
+      ..moveTo(raioSeta * 0.15, -raioSeta * 0.55)
+      ..lineTo(raioSeta * 0.75, 0)
+      ..lineTo(raioSeta * 0.15, raioSeta * 0.55);
+    canvas.drawPath(ponta, setaPaint);
+    canvas.restore();
+
+    final raio = min(rect.height * 0.38, rect.width * 0.24);
+    final centro = Offset(rect.left + rect.width * 0.68, rect.center.dy);
+    canvas.drawCircle(centro, raio, Paint()..color = const Color(0xFF4B5563));
+
+    final paPaint = Paint()..color = const Color(0xFF1E6F9F);
+    for (int i = 0; i < 4; i++) {
+      canvas.save();
+      canvas.translate(centro.dx, centro.dy);
+      canvas.rotate(i * (pi / 2));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(raio * 0.15, -raio * 0.22, raio * 0.72, raio * 0.44),
+          const Radius.circular(4),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (img != null)
-              Image.network(img, width: 22, height: 22, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => Icon(icone, color: Colors.white, size: 20))
-            else
-              Icon(icone, color: Colors.white, size: 20),
-            const SizedBox(width: 6),
-            Text(rotulo, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-          ],
-        ),
-      ),
+        paPaint,
+      );
+      canvas.restore();
+    }
+    canvas.drawCircle(centro, raio * 0.24, Paint()..color = const Color(0xFFE5E7EB));
+  }
+
+  void _desenharPorta(Canvas canvas, Rect rect, {required bool isCinza}) {
+    final corpoCor = isCinza ? const Color(0xFF64748B) : const Color(0xFF8B4513);
+    final detalheCor = isCinza ? const Color(0xFF475569) : const Color(0xFF5C2C0C);
+    canvas.drawRect(rect, Paint()..color = corpoCor);
+    canvas.drawRect(rect.deflate(rect.width * 0.16), Paint()..color = detalheCor);
+    canvas.drawCircle(
+      Offset(rect.right - rect.width * 0.24, rect.center.dy),
+      max(2.5, rect.width * 0.07),
+      Paint()..color = const Color(0xFFEAB308),
     );
   }
+
+  void _desenharJardineira(Canvas canvas, Rect rect) {
+    _desenharMadeira(canvas, rect);
+    final gramaAltura = rect.height * 0.28;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(rect.left - 1, rect.top - 1, rect.width + 2, gramaAltura),
+        const Radius.circular(2),
+      ),
+      Paint()..color = const Color(0xFF4CAF2E),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(rect.left, rect.top + gramaAltura - 2, rect.width, 2),
+      Paint()..color = const Color(0xFF2E7D1B),
+    );
+  }
+
+  void _desenharRalo(Canvas canvas, Rect rect) {
+    final base = rect.deflate(rect.width * 0.15);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(base, const Radius.circular(3)),
+      Paint()..color = const Color(0xFF8C95A0),
+    );
+    final frestaPaint = Paint()..color = const Color(0xFF2F3640);
+    final espaco = base.height / 5;
+    for (int i = 1; i <= 4; i++) {
+      canvas.drawRect(
+        Rect.fromLTWH(base.left + 4, base.top + i * espaco - 1.5, base.width - 8, 3),
+        frestaPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ParedePainter oldDelegate) => true;
+}
+
+class _PincelFallbackPainter extends CustomPainter {
+  final Color corTinta;
+
+  const _PincelFallbackPainter({required this.corTinta});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(-0.45);
+    final s = size.width * 0.8;
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(-s * 0.09, -s * 0.46, s * 0.18, s * 0.42),
+        Radius.circular(s * 0.06),
+      ),
+      Paint()..color = const Color(0xFF8D5524),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(-s * 0.15, -s * 0.08, s * 0.30, s * 0.14),
+        Radius.circular(s * 0.03),
+      ),
+      Paint()..color = const Color(0xFFCBD5E1),
+    );
+    final cerdasPath = Path()
+      ..moveTo(-s * 0.17, s * 0.05)
+      ..lineTo(s * 0.17, s * 0.05)
+      ..quadraticBezierTo(s * 0.22, s * 0.36, 0, s * 0.44)
+      ..quadraticBezierTo(-s * 0.22, s * 0.36, -s * 0.17, s * 0.05)
+      ..close();
+    canvas.drawPath(cerdasPath, Paint()..color = corTinta);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _PincelFallbackPainter oldDelegate) =>
+      oldDelegate.corTinta != corTinta;
 }
