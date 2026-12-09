@@ -34,32 +34,6 @@ class Parede extends StatelessWidget {
         pincelColuna >= 0 &&
         pincelColuna < colunas;
 
-    final bonusWidgets = <Widget>[];
-    for (int r = 0; r < linhas; r++) {
-      for (int c = 0; c < colunas; c++) {
-        final tipo = (r < grade.length && c < grade[r].length) ? grade[r][c] : 0;
-        if (tipo == 5) {
-          bonusWidgets.add(
-            Positioned(
-              left: c * tamanhoCelula,
-              top: r * tamanhoCelula,
-              width: tamanhoCelula,
-              height: tamanhoCelula,
-              child: IgnorePointer(
-                child: Image.network(
-                  'icons/bonus-object.png',
-                  fit: BoxFit.fill,
-                  errorBuilder: (_, __, ___) => CustomPaint(
-                    painter: _BonusFallbackPainter(),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-      }
-    }
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -101,7 +75,6 @@ class Parede extends StatelessWidget {
                   tamanhoCelula: tamanhoCelula,
                 ),
               ),
-              ...bonusWidgets,
               if (mostrarPincel)
                 Positioned(
                   left: pincelColuna * tamanhoCelula - tamanhoCelula * 0.12,
@@ -240,8 +213,11 @@ class _ParedePainter extends CustomPainter {
       }
     }
 
+    final visitadoBloco = List.generate(linhas, (_) => List.filled(colunas, false));
+
     for (int r = 0; r < linhas; r++) {
       for (int c = 0; c < colunas; c++) {
+        if (visitadoBloco[r][c]) continue;
         final tipo = (r < grade.length && c < grade[r].length) ? grade[r][c] : 0;
         final rect = Rect.fromLTWH(
           c * tamanhoCelula,
@@ -251,141 +227,8 @@ class _ParedePainter extends CustomPainter {
         );
 
         if (tipo == 1) {
+          visitadoBloco[r][c] = true;
           _desenharMadeira(canvas, rect);
         } else if (tipo == 2) {
-          _desenharJanela(canvas, rect);
-        } else if (tipo == 3) {
-          _desenharJardineira(canvas, rect);
-        } else if (tipo == 4) {
-          _desenharRalo(canvas, rect);
-        }
-      }
-    }
-  }
-
-  void _desenharMadeira(Canvas canvas, Rect rect) {
-    canvas.drawRect(rect, Paint()..color = const Color(0xFFC47A3E));
-    final ripaEscura = Paint()..color = const Color(0xFF9E5A25);
-    final brilho = Paint()..color = const Color(0xFFD99052);
-    final alturaRipa = rect.height / 3;
-
-    for (int i = 0; i < 3; i++) {
-      final y = rect.top + i * alturaRipa;
-      canvas.drawRect(
-        Rect.fromLTWH(rect.left + 2, y + 1, rect.width - 4, 2),
-        brilho,
-      );
-      canvas.drawRect(
-        Rect.fromLTWH(rect.left, y + alturaRipa - 1.5, rect.width, 1.5),
-        ripaEscura,
-      );
-    }
-  }
-
-  void _desenharJanela(Canvas canvas, Rect rect) {
-    canvas.drawRect(rect, Paint()..color = const Color(0xFF2B3554));
-    final vidro = rect.deflate(rect.width * 0.14);
-    canvas.drawRect(vidro, Paint()..color = const Color(0xFF9EC5F8));
-
-    final reflexo = Path()
-      ..moveTo(vidro.left + vidro.width * 0.2, vidro.bottom)
-      ..lineTo(vidro.left + vidro.width * 0.55, vidro.bottom)
-      ..lineTo(vidro.right - vidro.width * 0.15, vidro.top)
-      ..lineTo(vidro.left + vidro.width * 0.45, vidro.top)
-      ..close();
-    canvas.drawPath(reflexo, Paint()..color = const Color(0x66FFFFFF));
-  }
-
-  void _desenharJardineira(Canvas canvas, Rect rect) {
-    _desenharMadeira(canvas, rect);
-    final gramaAltura = rect.height * 0.28;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(rect.left - 1, rect.top - 1, rect.width + 2, gramaAltura),
-        const Radius.circular(2),
-      ),
-      Paint()..color = const Color(0xFF4CAF2E),
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(rect.left, rect.top + gramaAltura - 2, rect.width, 2),
-      Paint()..color = const Color(0xFF2E7D1B),
-    );
-  }
-
-  void _desenharRalo(Canvas canvas, Rect rect) {
-    final base = rect.deflate(rect.width * 0.15);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(base, const Radius.circular(3)),
-      Paint()..color = const Color(0xFF8C95A0),
-    );
-    final frestaPaint = Paint()..color = const Color(0xFF2F3640);
-    final espaco = base.height / 5;
-    for (int i = 1; i <= 4; i++) {
-      canvas.drawRect(
-        Rect.fromLTWH(base.left + 4, base.top + i * espaco - 1.5, base.width - 8, 3),
-        frestaPaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ParedePainter oldDelegate) => true;
-}
-
-class _BonusFallbackPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width, size.height),
-      Paint()..color = const Color(0xFFE2E8F0),
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(0, size.height * 0.72, size.width, size.height * 0.12),
-      Paint()..color = const Color(0xFF334155),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _BonusFallbackPainter oldDelegate) => false;
-}
-
-class _PincelFallbackPainter extends CustomPainter {
-  final Color corTinta;
-
-  const _PincelFallbackPainter({required this.corTinta});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.rotate(-0.45);
-    final s = size.width * 0.8;
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(-s * 0.09, -s * 0.46, s * 0.18, s * 0.42),
-        Radius.circular(s * 0.06),
-      ),
-      Paint()..color = const Color(0xFF8D5524),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(-s * 0.15, -s * 0.08, s * 0.30, s * 0.14),
-        Radius.circular(s * 0.03),
-      ),
-      Paint()..color = const Color(0xFFCBD5E1),
-    );
-    final cerdasPath = Path()
-      ..moveTo(-s * 0.17, s * 0.05)
-      ..lineTo(s * 0.17, s * 0.05)
-      ..quadraticBezierTo(s * 0.22, s * 0.36, 0, s * 0.44)
-      ..quadraticBezierTo(-s * 0.22, s * 0.36, -s * 0.17, s * 0.05)
-      ..close();
-    canvas.drawPath(cerdasPath, Paint()..color = corTinta);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _PincelFallbackPainter oldDelegate) =>
-      oldDelegate.corTinta != corTinta;
-}
+          visitadoBloco[r][c] =
+            
