@@ -40,11 +40,7 @@ class _GameScreenState extends State<GameScreen> {
         : GeradorFase1a10.obterFase(gNum, linhas: linhas, colunas: colunas);
     final g = List.generate(
       linhas,
-      (r) => List.generate(colunas, (c) {
-        final val = r < base.length && c < base[r].length ? base[r][c] : 0;
-        // Remove qualquer ar-condicionado pré-existente (5 ou 50..59) da grade inicial
-        return (val == 5 || (val >= 50 && val <= 59)) ? 0 : val;
-      }),
+      (r) => List.generate(colunas, (c) => r < base.length && c < base[r].length ? base[r][c] : 0),
     );
     if (fase <= 1) return g;
     if (fase.isEven) {
@@ -91,10 +87,10 @@ class _GameScreenState extends State<GameScreen> {
 
   bool _bloqueado(int r, int c) => r < 0 || r >= linhas || c < 0 || c >= colunas || grade[r][c] != 0;
 
-  bool _encostaEmObjeto(int r, int c, int r1, int c1, int r2, int c2) {
+  bool _encostaEmObjeto(int r, int c, Set<(int, int)> ocupadas) {
     for (final (dr, dc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
       final nr = r + dr, nc = c + dc;
-      if ((nr == r1 && nc == c1) || (nr == r2 && nc == c2)) continue;
+      if (ocupadas.contains((nr, nc))) continue;
       if (nr >= 0 && nr < linhas && nc >= 0 && nc < colunas && grade[nr][nc] != 0) {
         return true;
       }
@@ -107,7 +103,7 @@ class _GameScreenState extends State<GameScreen> {
       final arR = r + vDr, arC = c + vDc;
       if (arR < 0 || arR >= linhas || arC < 0 || arC >= colunas) continue;
       final cod = grade[arR][arC];
-      if (cod != 50 && cod != 51) continue;
+      if (cod < 50 || cod > 53) continue;
       final seta = direcoesSeta.firstWhere((d) => d.codigo == cod);
       int endR = arR, endC = arC;
       while (endR + seta.dr >= 0 &&
@@ -189,9 +185,30 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _colocarBonus(int r1, int c1) {
-    final r2 = _horizontal ? r1 : r1 + 1, c2 = _horizontal ? c1 + 1 : c1;
     final isAr = _ferramenta == FerramentaBonus.ar;
-    if ((isAr ? _qtdAr : _qtdJanela2x) <= 0 || r1 < 0 || c1 < 0 || r2 >= linhas || c2 >= colunas) {
+    if (!isAr) {
+      if (_qtdJanela2x <= 0 || r1 < 0 || c1 < 0 || r1 >= linhas || c1 >= colunas) {
+        _aviso('Posição inválida para a janela.');
+        return;
+      }
+      if (grade[r1][c1] != 0 || (r1 == pincelLinha && c1 == pincelColuna)) {
+        _aviso('Escolha 1 célula livre sem o pincel.');
+        return;
+      }
+      if (_encostaEmObjeto(r1, c1, {(r1, c1)})) {
+        _aviso('Não pode colocar objeto encostado em outro para não travar a fase.');
+        return;
+      }
+      setState(() {
+        grade[r1][c1] = 7;
+        _qtdJanela2x--;
+        _ferramenta = FerramentaBonus.nenhuma;
+      });
+      return;
+    }
+
+    final r2 = _horizontal ? r1 : r1 + 1, c2 = _horizontal ? c1 + 1 : c1;
+    if (_qtdAr <= 0 || r1 < 0 || c1 < 0 || r2 >= linhas || c2 >= colunas) {
       _aviso('Sem espaço para os 2 blocos nessa posição.');
       return;
     }
@@ -200,14 +217,14 @@ class _GameScreenState extends State<GameScreen> {
       _aviso('Escolha 2 células livres sem o pincel.');
       return;
     }
-    if (_encostaEmObjeto(r1, c1, r1, c1, r2, c2) || _encostaEmObjeto(r2, c2, r1, c1, r2, c2)) {
+    final ocupadas = {(r1, c1), (r2, c2)};
+    if (_encostaEmObjeto(r1, c1, ocupadas) || _encostaEmObjeto(r2, c2, ocupadas)) {
       _aviso('Não pode colocar objeto encostado em outro para não travar a fase.');
       return;
     }
     setState(() {
-      final idxSeta = _indiceSeta % direcoesSeta.length;
-      grade[r1][c1] = grade[r2][c2] = isAr ? direcoesSeta[idxSeta].codigo : 7;
-      isAr ? _qtdAr-- : _qtdJanela2x--;
+      grade[r1][c1] = grade[r2][c2] = direcoesSeta[_indiceSeta].codigo;
+      _qtdAr--;
       _ferramenta = FerramentaBonus.nenhuma;
     });
   }
@@ -219,7 +236,7 @@ class _GameScreenState extends State<GameScreen> {
     await Future.delayed(const Duration(seconds: 2));
     if (!mounted) return;
     setState(() => isAr ? _qtdAr++ : _qtdJanela2x++);
-    _aviso(isAr ? '+1 Ar-Condicionado liberado!' : '+1 Janela Dupla liberada!');
+    _aviso(isAr ? '+1 Ar-Condicionado liberado!' : '+1 Janela liberada!');
   }
 
   void _alternarFerramenta(FerramentaBonus alvo, int qtd, bool isAr) {
