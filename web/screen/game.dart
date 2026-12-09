@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../capitulos/fase11a20.dart';
 import '../capitulos/fase1a10.dart';
@@ -15,6 +16,7 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen> {
   static const int linhas = 7, colunas = 6;
+  final Random _rng = Random();
   int faseAtual = 1, _maiorFaseLiberada = 1, _moedas = 50, _qtdAr = 1, _qtdJanela2x = 1, _indiceSeta = 0;
   int _moedasGanhasUltimaFase = 15;
   late List<List<int>> grade;
@@ -61,6 +63,16 @@ class _GameScreenState extends State<GameScreen> {
     return g;
   }
 
+  void _sortearBonusFase() {
+    _indiceSeta = direcoesSeta.length > 1
+        ? (() {
+            final i = _rng.nextInt(direcoesSeta.length);
+            return i == _indiceSeta ? (i + 1) % direcoesSeta.length : i;
+          })()
+        : 0;
+    _horizontal = _rng.nextBool();
+  }
+
   void _carregarFase(int numero) {
     final f = ((numero - 1) % 28) + 1, g = _mapaFase(f);
     int ir = 0, ic = 0;
@@ -84,6 +96,7 @@ class _GameScreenState extends State<GameScreen> {
       _mostrandoConclusao = false;
       _mostrandoSeletorFases = false;
       _celulasBonus.clear();
+      _sortearBonusFase();
       _qtdAr = _bonusGratisUsado.contains('$f:ar') ? 0 : 1;
       _qtdJanela2x = _bonusGratisUsado.contains('$f:janela') ? 0 : 1;
     });
@@ -108,12 +121,23 @@ class _GameScreenState extends State<GameScreen> {
       if (arR < 0 || arR >= linhas || arC < 0 || arC >= colunas) continue;
       final cod = grade[arR][arC];
       if (cod < 50 || cod > 53) continue;
-      final seta = direcoesSeta.firstWhere((d) => d.codigo == cod);
+      final seta = direcoesSeta.firstWhere((d) => d.codigo == cod, orElse: () => direcoesSeta.first);
+      var blocos = <(int, int)>[(arR, arC)];
+      for (final (bDr, bDc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
+        final br = arR + bDr, bc = arC + bDc;
+        if (br >= 0 && br < linhas && bc >= 0 && bc < colunas && grade[br][bc] == cod) {
+          blocos.add((br, bc));
+          break;
+        }
+      }
       int endR = arR, endC = arC;
-      while (endR + seta.dr >= 0 && endR + seta.dr < linhas && endC + seta.dc >= 0 &&
-          endC + seta.dc < colunas && grade[endR + seta.dr][endC + seta.dc] == cod) {
-        endR += seta.dr;
-        endC += seta.dc;
+      for (final (br, bc) in blocos) {
+        final candR = br + seta.dr, candC = bc + seta.dc;
+        if (candR >= 0 && candR < linhas && candC >= 0 && candC < colunas && !_bloqueado(candR, candC)) {
+          endR = br;
+          endC = bc;
+          break;
+        }
       }
       return (seta.dr, seta.dc, endR, endC);
     }
@@ -204,7 +228,7 @@ class _GameScreenState extends State<GameScreen> {
       _aviso('Só pode encostar em outro bônus.');
       return;
     }
-    final cod = isAr ? direcoesSeta[_indiceSeta].codigo : 2;
+    final cod = isAr ? direcoesSeta[_indiceSeta % direcoesSeta.length].codigo : 2;
     setState(() {
       grade = [
         for (int r = 0; r < linhas; r++) [for (int c = 0; c < colunas; c++) ocupadas.contains((r, c)) ? cod : grade[r][c]],
