@@ -5,25 +5,6 @@ import '../widget/cenario.dart';
 import '../widget/menu_fase.dart';
 import '../widget/parede.dart';
 
-class DirecaoArBonus {
-  final int codigo;
-  final int dr;
-  final int dc;
-  final IconData icone;
-
-  const DirecaoArBonus({
-    required this.codigo,
-    required this.dr,
-    required this.dc,
-    required this.icone,
-  });
-}
-
-const List<DirecaoArBonus> direcoesArEsquerdaDireita = [
-  DirecaoArBonus(codigo: 51, dr: 0, dc: -1, icone: Icons.arrow_back),
-  DirecaoArBonus(codigo: 52, dr: 0, dc: 1, icone: Icons.arrow_forward),
-];
-
 class GameScreen extends StatefulWidget {
   final int capitulo, blocoFases;
   const GameScreen({super.key, required this.capitulo, required this.blocoFases});
@@ -61,9 +42,8 @@ class _GameScreenState extends State<GameScreen> {
       linhas,
       (r) => List.generate(colunas, (c) {
         final val = r < base.length && c < base[r].length ? base[r][c] : 0;
-        // Garante que ar-condicionado (5 ou 50..59) não nasça como obstáculo inicial
-        if (val == 5 || (val >= 50 && val <= 59)) return 0;
-        return val;
+        // Remove qualquer ar-condicionado pré-existente (5 ou 50..59) da grade inicial
+        return (val == 5 || (val >= 50 && val <= 59)) ? 0 : val;
       }),
     );
     if (fase <= 1) return g;
@@ -127,8 +107,8 @@ class _GameScreenState extends State<GameScreen> {
       final arR = r + vDr, arC = c + vDc;
       if (arR < 0 || arR >= linhas || arC < 0 || arC >= colunas) continue;
       final cod = grade[arR][arC];
-      if (cod != 51 && cod != 52) continue;
-      final seta = direcoesArEsquerdaDireita.firstWhere((d) => d.codigo == cod);
+      if (cod != 50 && cod != 51) continue;
+      final seta = direcoesSeta.firstWhere((d) => d.codigo == cod);
       int endR = arR, endC = arC;
       while (endR + seta.dr >= 0 &&
           endR + seta.dr < linhas &&
@@ -225,8 +205,8 @@ class _GameScreenState extends State<GameScreen> {
       return;
     }
     setState(() {
-      final idxSeta = _indiceSeta % direcoesArEsquerdaDireita.length;
-      grade[r1][c1] = grade[r2][c2] = isAr ? direcoesArEsquerdaDireita[idxSeta].codigo : 7;
+      final idxSeta = _indiceSeta % direcoesSeta.length;
+      grade[r1][c1] = grade[r2][c2] = isAr ? direcoesSeta[idxSeta].codigo : 7;
       isAr ? _qtdAr-- : _qtdJanela2x--;
       _ferramenta = FerramentaBonus.nenhuma;
     });
@@ -453,7 +433,7 @@ class _GameScreenState extends State<GameScreen> {
                 indiceSeta: _indiceSeta,
                 ferramenta: _ferramenta,
                 onAlternarOrientacao: () => setState(() => _horizontal = !_horizontal),
-                onAlternarSeta: () => setState(() => _indiceSeta = (_indiceSeta + 1) % direcoesArEsquerdaDireita.length),
+                onAlternarSeta: () => setState(() => _indiceSeta = (_indiceSeta + 1) % direcoesSeta.length),
                 onSelecionarAr: () => _alternarFerramenta(FerramentaBonus.ar, _qtdAr, true),
                 onSelecionarJanela2x: () => _alternarFerramenta(FerramentaBonus.janela2x, _qtdJanela2x, false),
                 onAbrirFases: () => setState(() => _mostrandoSeletorFases = true),
