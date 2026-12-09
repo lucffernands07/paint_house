@@ -70,7 +70,7 @@ class _GameScreenState extends State<GameScreen> {
             return i == _indiceSeta ? (i + 1) % direcoesSeta.length : i;
           })()
         : 0;
-    _horizontal = _rng.nextBool();
+    _horizontal = true;
   }
 
   void _carregarFase(int numero) {
