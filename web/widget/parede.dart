@@ -34,6 +34,32 @@ class Parede extends StatelessWidget {
         pincelColuna >= 0 &&
         pincelColuna < colunas;
 
+    final bonusWidgets = <Widget>[];
+    for (int r = 0; r < linhas; r++) {
+      for (int c = 0; c < colunas; c++) {
+        final tipo = (r < grade.length && c < grade[r].length) ? grade[r][c] : 0;
+        if (tipo == 5) {
+          bonusWidgets.add(
+            Positioned(
+              left: c * tamanhoCelula,
+              top: r * tamanhoCelula,
+              width: tamanhoCelula,
+              height: tamanhoCelula,
+              child: IgnorePointer(
+                child: Image.network(
+                  'icons/bonus-object.png',
+                  fit: BoxFit.fill,
+                  errorBuilder: (_, __, ___) => CustomPaint(
+                    painter: _BonusFallbackPainter(),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+      }
+    }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -75,6 +101,7 @@ class Parede extends StatelessWidget {
                   tamanhoCelula: tamanhoCelula,
                 ),
               ),
+              ...bonusWidgets,
               if (mostrarPincel)
                 Positioned(
                   left: pincelColuna * tamanhoCelula - tamanhoCelula * 0.12,
@@ -256,7 +283,6 @@ class _ParedePainter extends CustomPainter {
   }
 
   void _desenharJanela(Canvas canvas, Rect rect) {
-    // Ocupa 100% do quadrado da célula, sem borda branca
     canvas.drawRect(rect, Paint()..color = const Color(0xFF2B3554));
     final vidro = rect.deflate(rect.width * 0.14);
     canvas.drawRect(vidro, Paint()..color = const Color(0xFF9EC5F8));
@@ -304,6 +330,23 @@ class _ParedePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ParedePainter oldDelegate) => true;
+}
+
+class _BonusFallbackPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, size.height),
+      Paint()..color = const Color(0xFFE2E8F0),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, size.height * 0.72, size.width, size.height * 0.12),
+      Paint()..color = const Color(0xFF334155),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _BonusFallbackPainter oldDelegate) => false;
 }
 
 class _PincelFallbackPainter extends CustomPainter {
