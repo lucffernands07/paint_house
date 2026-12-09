@@ -200,7 +200,7 @@ class _GameScreenState extends State<GameScreen> {
         return;
       }
       setState(() {
-        grade[r1][c1] = 7;
+        grade[r1][c1] = 8;
         _qtdJanela2x--;
         _ferramenta = FerramentaBonus.nenhuma;
       });
