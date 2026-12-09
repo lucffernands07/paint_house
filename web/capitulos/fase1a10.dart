@@ -51,76 +51,66 @@ class GeradorFase1a10 {
 
   static FaseGerada gerar({required int numeroFase, required int capitulo}) {
     final faseClamp = numeroFase.clamp(1, 10);
-    final alvoPassos = faseClamp <= 3 ? 6 : (faseClamp <= 7 ? 8 : 10);
+    final limiteObstaculos = faseClamp <= 3 ? 4 : (faseClamp <= 7 ? 5 : 6);
 
-    for (int tentativa = 0; tentativa < 80; tentativa++) {
-      final rng = Random(capitulo * 1000 + faseClamp * 37 + tentativa);
+    for (int tentativa = 0; tentativa < 100; tentativa++) {
+      final rng = Random(capitulo * 1000 + faseClamp * 67 + tentativa);
       final bloqueado = List.generate(linhas, (_) => List.filled(colunas, false));
-      final obstaculos = <ObstaculoGrade>[];
       final visitado = List.generate(linhas, (_) => List.filled(colunas, false));
+      final obstaculos = <ObstaculoGrade>[];
 
-      const startR = 0;
-      const startC = 0;
+      int r = 0;
+      int c = 0;
+      visitado[r][c] = true;
 
-      int curR = 1 + rng.nextInt(linhas - 2);
-      int curC = 1 + rng.nextInt(colunas - 2);
-      visitado[curR][curC] = true;
-
-      int passosValidos = 0;
-
-      for (int p = 0; p < alvoPassos * 3 && passosValidos < alvoPassos; p++) {
+      // Calcula e ajusta obstáculos antes da fase iniciar com base nas repetições do caminho
+      for (int passo = 0; passo < 120 && obstaculos.length < limiteObstaculos; passo++) {
         final (dr, dc) = _dirs[rng.nextInt(4)];
-        int passos = 1 + rng.nextInt(3);
-        int nextR = curR;
-        int nextC = curC;
-        final caminhoTemp = <(int, int)>[];
+        final nr = r + dr;
+        final nc = c + dc;
 
-        for (int s = 0; s < passos; s++) {
-          final tr = nextR + dr;
-          final tc = nextC + dc;
-          if (tr < 0 || tc < 0 || tr >= linhas || tc >= colunas) break;
-          if (bloqueado[tr][tc]) break;
-          nextR = tr;
-          nextC = tc;
-          caminhoTemp.add((nextR, nextC));
-        }
+        if (nr < 0 || nc < 0 || nr >= linhas || nc >= colunas) continue;
+        if (bloqueado[nr][nc]) continue;
 
-        if (caminhoTemp.isEmpty) continue;
+        if (visitado[nr][nc]) {
+          final candR = r;
+          final candC = c;
+          final podeAjustar = !(candR == 0 && candC == 0) && !bloqueado[candR][candC];
 
-        final obsR = nextR + dr;
-        final obsC = nextC + dc;
-        if (obsR >= 0 && obsC >= 0 && obsR < linhas && obsC < colunas) {
-          if ((obsR == startR && obsC == startC) || visitado[obsR][obsC]) continue;
-          if (!bloqueado[obsR][obsC]) {
-            bloqueado[obsR][obsC] = true;
-            obstaculos.add(
-              ObstaculoGrade(
-                tipo: rng.nextBool() ? TipoObstaculo.madeira : TipoObstaculo.jardineira,
-                linha: obsR,
-                coluna: obsC,
-                largura: 1,
-                altura: 1,
-              ),
-            );
+          if (podeAjustar) {
+            bloqueado[candR][candC] = true;
+            if (_temCelulaIsolada(bloqueado)) {
+              bloqueado[candR][candC] = false;
+            } else {
+              obstaculos.add(
+                ObstaculoGrade(
+                  tipo: _tipoObstaculo(obstaculos.length),
+                  linha: candR,
+                  coluna: candC,
+                  largura: 1,
+                  altura: 1,
+                ),
+              );
+              r = 0;
+              c = 0;
+              continue;
+            }
           }
         }
 
-        for (final cell in caminhoTemp) {
-          visitado[cell.$1][cell.$2] = true;
-        }
-        curR = nextR;
-        curC = nextC;
-        passosValidos++;
+        r = nr;
+        c = nc;
+        visitado[r][c] = true;
       }
 
-      if (!bloqueado[startR][startC] && _existeCaminhoCompleto(bloqueado, startR, startC)) {
+      if (!bloqueado[0][0] && _validaConclusao100(bloqueado, 0, 0)) {
         return FaseGerada(
           numeroFase: faseClamp,
           capitulo: capitulo,
           linhas: linhas,
           colunas: colunas,
-          inicioLinha: startR,
-          inicioColuna: startC,
+          inicioLinha: 0,
+          inicioColuna: 0,
           obstaculos: obstaculos,
         );
       }
@@ -134,13 +124,40 @@ class GeradorFase1a10 {
       inicioLinha: 0,
       inicioColuna: 0,
       obstaculos: [
-        ObstaculoGrade(tipo: TipoObstaculo.madeira, linha: 2, coluna: 2, largura: 1, altura: 1),
-        ObstaculoGrade(tipo: TipoObstaculo.jardineira, linha: 4, coluna: 4, largura: 1, altura: 1),
+        ObstaculoGrade(tipo: TipoObstaculo.madeira, linha: 1, coluna: 2, largura: 1, altura: 1),
+        ObstaculoGrade(tipo: TipoObstaculo.janela, linha: 3, coluna: 4, largura: 1, altura: 1),
+        ObstaculoGrade(tipo: TipoObstaculo.jardineira, linha: 5, coluna: 1, largura: 1, altura: 1),
       ],
     );
   }
 
-  static bool _existeCaminhoCompleto(List<List<bool>> bloqueado, int sr, int sc) {
+  static TipoObstaculo _tipoObstaculo(int index) {
+    return switch (index % 3) {
+      0 => TipoObstaculo.madeira,
+      1 => TipoObstaculo.janela,
+      _ => TipoObstaculo.jardineira,
+    };
+  }
+
+  static bool _temCelulaIsolada(List<List<bool>> bloqueado) {
+    for (int r = 0; r < linhas; r++) {
+      for (int c = 0; c < colunas; c++) {
+        if (bloqueado[r][c]) continue;
+        int livres = 0;
+        for (final (dr, dc) in _dirs) {
+          final nr = r + dr;
+          final nc = c + dc;
+          if (nr >= 0 && nr < linhas && nc >= 0 && nc < colunas && !bloqueado[nr][nc]) {
+            livres++;
+          }
+        }
+        if (livres == 0) return true;
+      }
+    }
+    return false;
+  }
+
+  static bool _validaConclusao100(List<List<bool>> bloqueado, int sr, int sc) {
     int totalLivres = 0;
     for (int r = 0; r < linhas; r++) {
       for (int c = 0; c < colunas; c++) {
@@ -152,17 +169,17 @@ class GeradorFase1a10 {
     final pintado = List.generate(linhas, (_) => List.filled(colunas, false));
     pintado[sr][sc] = true;
 
-    final estadosVisitados = <String>{};
-    int passosBusca = 0;
+    final visitadosEstado = <String>{};
+    int passos = 0;
 
     bool dfs(int r, int c, int pintadasAtual) {
       if (pintadasAtual == totalLivres) return true;
-      passosBusca++;
-      if (passosBusca > 10000) return false;
+      passos++;
+      if (passos > 15000) return false;
 
       final chave = '$r,$c,$pintadasAtual';
-      if (estadosVisitados.contains(chave)) return false;
-      estadosVisitados.add(chave);
+      if (visitadosEstado.contains(chave)) return false;
+      visitadosEstado.add(chave);
 
       for (final (dr, dc) in _dirs) {
         int nr = r;
