@@ -87,6 +87,17 @@ class _GameScreenState extends State<GameScreen> {
 
   bool _bloqueado(int r, int c) => r < 0 || r >= linhas || c < 0 || c >= colunas || grade[r][c] != 0;
 
+  bool _encostaEmObjeto(int r, int c, int r1, int c1, int r2, int c2) {
+    for (final (dr, dc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
+      final nr = r + dr, nc = c + dc;
+      if ((nr == r1 && nc == c1) || (nr == r2 && nc == c2)) continue;
+      if (nr >= 0 && nr < linhas && nc >= 0 && nc < colunas && grade[nr][nc] != 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   (int, int, int, int)? _arComSeta(int r, int c) {
     for (final (vDr, vDc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
       final arR = r + vDr, arC = c + vDc;
@@ -95,8 +106,7 @@ class _GameScreenState extends State<GameScreen> {
       if (cod < 50 || cod > 53) continue;
       final seta = direcoesSeta.firstWhere((d) => d.codigo == cod);
       int endR = arR, endC = arC;
-      while (!_bloqueado(endR + seta.dr, endC + seta.dc) == false &&
-          endR + seta.dr >= 0 &&
+      while (endR + seta.dr >= 0 &&
           endR + seta.dr < linhas &&
           endC + seta.dc >= 0 &&
           endC + seta.dc < colunas &&
@@ -186,6 +196,10 @@ class _GameScreenState extends State<GameScreen> {
       _aviso('Escolha 2 células livres sem o pincel.');
       return;
     }
+    if (_encostaEmObjeto(r1, c1, r1, c1, r2, c2) || _encostaEmObjeto(r2, c2, r1, c1, r2, c2)) {
+      _aviso('Não pode colocar objeto encostado em outro para não travar a fase.');
+      return;
+    }
     setState(() {
       grade[r1][c1] = grade[r2][c2] = isAr ? direcoesSeta[_indiceSeta].codigo : 7;
       isAr ? _qtdAr-- : _qtdJanela2x--;
@@ -214,13 +228,38 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Widget _arvore() => SizedBox(
-        width: 34,
-        height: 76,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
+        width: 56,
+        height: 92,
+        child: Stack(
+          alignment: Alignment.bottomCenter,
           children: [
-            Container(width: 34, height: 46, decoration: const BoxDecoration(color: Color(0xFF22C55E), shape: BoxShape.circle)),
-            Container(width: 7, height: 22, color: const Color(0xFF92400E)),
+            Positioned(
+              bottom: 0,
+              child: Container(width: 10, height: 28, color: const Color(0xFF8B5A2B)),
+            ),
+            Positioned(
+              bottom: 22,
+              child: Container(
+                width: 56,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4CAF50),
+                  borderRadius: BorderRadius.circular(28),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 34,
+              left: 4,
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: const BoxDecoration(
+                  color: Color(0xFF66BB6A),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
           ],
         ),
       );
@@ -282,8 +321,8 @@ class _GameScreenState extends State<GameScreen> {
                         Expanded(
                           child: LayoutBuilder(
                             builder: (ctx, cns) {
-                              final celula = (((cns.maxWidth - 115) / colunas) < ((cns.maxHeight - 90) / linhas)
-                                      ? ((cns.maxWidth - 115) / colunas)
+                              final celula = (((cns.maxWidth - 135) / colunas) < ((cns.maxHeight - 90) / linhas)
+                                      ? ((cns.maxWidth - 135) / colunas)
                                       : ((cns.maxHeight - 90) / linhas))
                                   .clamp(32.0, 42.0);
                               final wGrade = colunas * celula, hGrade = linhas * celula;
@@ -321,8 +360,8 @@ class _GameScreenState extends State<GameScreen> {
                                 },
                                 child: Stack(
                                   children: [
-                                    Positioned(left: 8, bottom: 0, child: _arvore()),
-                                    Positioned(right: 8, bottom: 0, child: _arvore()),
+                                    Positioned(left: 4, bottom: 0, child: _arvore()),
+                                    Positioned(right: 4, bottom: 0, child: _arvore()),
                                     Positioned(
                                       left: 0,
                                       right: 0,
