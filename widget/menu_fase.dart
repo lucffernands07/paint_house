@@ -63,6 +63,30 @@ Widget _badgeMoedas(int valor, {String prefixo = ''}) {
   );
 }
 
+class _JanelaCasaIconPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final full = Rect.fromLTWH(0, 0, size.width, size.height);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(full, const Radius.circular(4)),
+      Paint()..color = const Color(0xFF2B3554),
+    );
+    final vidro = full.deflate(size.width * 0.15);
+    canvas.drawRect(vidro, Paint()..color = const Color(0xFF9EC5F8));
+
+    final reflexo = Path()
+      ..moveTo(vidro.left + vidro.width * 0.2, vidro.bottom)
+      ..lineTo(vidro.left + vidro.width * 0.55, vidro.bottom)
+      ..lineTo(vidro.right - vidro.width * 0.15, vidro.top)
+      ..lineTo(vidro.left + vidro.width * 0.45, vidro.top)
+      ..close();
+    canvas.drawPath(reflexo, Paint()..color = const Color(0x88FFFFFF));
+  }
+
+  @override
+  bool shouldRepaint(covariant _JanelaCasaIconPainter oldDelegate) => false;
+}
+
 class MenuFase extends StatelessWidget {
   final int moedas;
   final int qtdAr;
@@ -133,12 +157,41 @@ class MenuFase extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _itemMenu('icons/bonus-object.png', Icons.ac_unit, 'Ar ($qtdAr)',
-                  ferramenta == FerramentaBonus.ar, onSelecionarAr),
-              _itemMenu(null, Icons.window, 'Janela ($qtdJanela2x)',
-                  ferramenta == FerramentaBonus.janela2x, onSelecionarJanela2x),
-              _itemMenu(null, Icons.grid_view_rounded, 'Fases', false, onAbrirFases),
-              _itemMenu(null, Icons.storefront, 'Loja ($moedas)', false, onAbrirLoja),
+              _itemMenu(
+                img: 'icons/bonus-object.png',
+                icone: Icons.ac_unit,
+                customIcon: null,
+                rotulo: 'Ar ($qtdAr)',
+                ativo: ferramenta == FerramentaBonus.ar,
+                onTap: onSelecionarAr,
+              ),
+              _itemMenu(
+                img: null,
+                icone: Icons.window,
+                customIcon: CustomPaint(
+                  size: const Size(32, 32),
+                  painter: _JanelaCasaIconPainter(),
+                ),
+                rotulo: 'Janela ($qtdJanela2x)',
+                ativo: ferramenta == FerramentaBonus.janela2x,
+                onTap: onSelecionarJanela2x,
+              ),
+              _itemMenu(
+                img: null,
+                icone: Icons.grid_view_rounded,
+                customIcon: null,
+                rotulo: 'Fases',
+                ativo: false,
+                onTap: onAbrirFases,
+              ),
+              _itemMenu(
+                img: null,
+                icone: Icons.storefront,
+                customIcon: null,
+                rotulo: 'Loja ($moedas)',
+                ativo: false,
+                onTap: onAbrirLoja,
+              ),
             ],
           ),
         ],
@@ -146,7 +199,14 @@ class MenuFase extends StatelessWidget {
     );
   }
 
-  Widget _itemMenu(String? img, IconData icone, String rotulo, bool ativo, VoidCallback onTap) {
+  Widget _itemMenu({
+    required String? img,
+    required IconData icone,
+    required Widget? customIcon,
+    required String rotulo,
+    required bool ativo,
+    required VoidCallback onTap,
+  }) {
     const corTexto = Color(0xFF1F2937);
     const corDestaque = Color(0xFF0369A1);
     final corIcone = ativo ? corDestaque : corTexto;
@@ -166,15 +226,16 @@ class MenuFase extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 border: ativo ? Border.all(color: corDestaque, width: 1.5) : null,
               ),
-              child: img != null
-                  ? Image.network(
-                      img,
-                      width: 34,
-                      height: 34,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => Icon(icone, color: corIcone, size: 32),
-                    )
-                  : Icon(icone, color: corIcone, size: 32),
+              child: customIcon ??
+                  (img != null
+                      ? Image.network(
+                          img,
+                          width: 34,
+                          height: 34,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => Icon(icone, color: corIcone, size: 32),
+                        )
+                      : Icon(icone, color: corIcone, size: 32)),
             ),
             const SizedBox(height: 4),
             Text(
