@@ -33,29 +33,43 @@ class _GameScreenState extends State<GameScreen> {
     _carregarFase(1);
   }
 
+  bool _codigoAr(int v) => v == 5 || (v >= 50 && v <= 53);
+
   List<List<int>> _mapaFase(int fase) {
     final gNum = ((fase - 1) % 10) + 1;
     final base = (widget.blocoFases == 2 || fase > 10)
         ? GeradorFase11a20.obterFase(gNum, linhas: linhas, colunas: colunas)
         : GeradorFase1a10.obterFase(gNum, linhas: linhas, colunas: colunas);
+
     final g = List.generate(
       linhas,
-      (r) => List.generate(colunas, (c) => r < base.length && c < base[r].length ? base[r][c] : 0),
+      (r) => List.generate(colunas, (c) {
+        final v = r < base.length && c < base[r].length ? base[r][c] : 0;
+        return _codigoAr(v) ? 0 : v;
+      }),
     );
-    if (fase <= 1) return g;
-    if (fase.isEven) {
-      for (int r = 0; r < linhas; r++) {
-        for (int c = 0; c < colunas ~/ 2; c++) {
-          final esp = colunas - 1 - c;
-          final tmp = g[r][c];
-          g[r][c] = g[r][esp];
-          g[r][esp] = tmp;
+
+    if (fase > 1) {
+      if (fase.isEven) {
+        for (int r = 0; r < linhas; r++) {
+          for (int c = 0; c < colunas ~/ 2; c++) {
+            final esp = colunas - 1 - c;
+            final tmp = g[r][c];
+            g[r][c] = g[r][esp];
+            g[r][esp] = tmp;
+          }
         }
       }
+      final er = (fase * 2) % (linhas - 2) + 1;
+      final ec = (fase * 3) % (colunas - 2) + 1;
+      if (g[er][ec] == 0) g[er][ec] = 3;
     }
-    final er = (fase * 2) % (linhas - 2) + 1;
-    final ec = (fase * 3) % (colunas - 2) + 1;
-    if (g[er][ec] == 0) g[er][ec] = fase % 3 == 0 ? 7 : 3;
+
+    for (int r = 0; r < linhas; r++) {
+      for (int c = 0; c < colunas; c++) {
+        if (_codigoAr(g[r][c])) g[r][c] = 0;
+      }
+    }
     return g;
   }
 
@@ -188,7 +202,7 @@ class _GameScreenState extends State<GameScreen> {
     final isAr = _ferramenta == FerramentaBonus.ar;
     if (!isAr) {
       if (_qtdJanela2x <= 0 || r1 < 0 || c1 < 0 || r1 >= linhas || c1 >= colunas) {
-        _aviso('Posição inválida para a janela.');
+        _aviso('Toque dentro da grade da parede para colocar a janela.');
         return;
       }
       if (grade[r1][c1] != 0 || (r1 == pincelLinha && c1 == pincelColuna)) {
@@ -200,7 +214,13 @@ class _GameScreenState extends State<GameScreen> {
         return;
       }
       setState(() {
-        grade[r1][c1] = 8;
+        grade = [
+          for (int r = 0; r < linhas; r++)
+            [
+              for (int c = 0; c < colunas; c++)
+                (r == r1 && c == c1) ? 2 : grade[r][c],
+            ],
+        ];
         _qtdJanela2x--;
         _ferramenta = FerramentaBonus.nenhuma;
       });
@@ -223,7 +243,15 @@ class _GameScreenState extends State<GameScreen> {
       return;
     }
     setState(() {
-      grade[r1][c1] = grade[r2][c2] = direcoesSeta[_indiceSeta].codigo;
+      grade = [
+        for (int r = 0; r < linhas; r++)
+          [
+            for (int c = 0; c < colunas; c++)
+              ((r == r1 && c == c1) || (r == r2 && c == c2))
+                  ? direcoesSeta[_indiceSeta].codigo
+                  : grade[r][c],
+          ],
+      ];
       _qtdAr--;
       _ferramenta = FerramentaBonus.nenhuma;
     });
@@ -255,32 +283,19 @@ class _GameScreenState extends State<GameScreen> {
         child: Stack(
           alignment: Alignment.bottomCenter,
           children: [
-            Positioned(
-              bottom: 0,
-              child: Container(width: 10, height: 28, color: const Color(0xFF8B5A2B)),
-            ),
+            Positioned(bottom: 0, child: Container(width: 10, height: 28, color: const Color(0xFF8B5A2B))),
             Positioned(
               bottom: 22,
               child: Container(
                 width: 56,
                 height: 54,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF4CAF50),
-                  borderRadius: BorderRadius.circular(28),
-                ),
+                decoration: BoxDecoration(color: const Color(0xFF4CAF50), borderRadius: BorderRadius.circular(28)),
               ),
             ),
             Positioned(
               bottom: 34,
               left: 4,
-              child: Container(
-                width: 24,
-                height: 24,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF66BB6A),
-                  shape: BoxShape.circle,
-                ),
-              ),
+              child: Container(width: 24, height: 24, decoration: const BoxDecoration(color: Color(0xFF66BB6A), shape: BoxShape.circle)),
             ),
           ],
         ),
@@ -348,18 +363,18 @@ class _GameScreenState extends State<GameScreen> {
                                       : ((cns.maxHeight - 90) / linhas))
                                   .clamp(32.0, 42.0);
                               final wGrade = colunas * celula, hGrade = linhas * celula;
-                              final topoGradeY = (cns.maxHeight - (hGrade + celula * 0.72 + 12)).clamp(0.0, cns.maxHeight) +
-                                  celula * 0.72 +
-                                  6;
+                              final hTelhado = celula * 0.72 + 16;
+                              final baseAltura = 10;
+                              final topoGradeY = cns.maxHeight - baseAltura - hGrade;
+                              final esqGradeX = (cns.maxWidth - wGrade) / 2;
 
                               return GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTapUp: (d) {
                                   if (_ferramenta == FerramentaBonus.nenhuma) return;
-                                  _colocarBonus(
-                                    ((d.localPosition.dy - topoGradeY) / celula).floor(),
-                                    ((d.localPosition.dx - (cns.maxWidth - wGrade) / 2) / celula).floor(),
-                                  );
+                                  final r = ((d.localPosition.dy - topoGradeY) / celula).floor();
+                                  final c = ((d.localPosition.dx - esqGradeX) / celula).floor();
+                                  _colocarBonus(r, c);
                                 },
                                 onPanStart: (d) {
                                   if (_ferramenta == FerramentaBonus.nenhuma) {
@@ -404,8 +419,8 @@ class _GameScreenState extends State<GameScreen> {
                                     ),
                                     if (_ferramenta != FerramentaBonus.nenhuma)
                                       Positioned(
-                                        left: (cns.maxWidth - wGrade) / 2,
-                                        top: topoGradeY,
+                                        left: esqGradeX,
+                                        top: topoGradeY.clamp(hTelhado, cns.maxHeight),
                                         width: wGrade,
                                         height: hGrade,
                                         child: IgnorePointer(
