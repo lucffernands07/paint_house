@@ -15,7 +15,6 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen> {
   static const int linhas = 7, colunas = 6;
-
   int faseAtual = 1, _maiorFaseLiberada = 1, _moedas = 50, _qtdAr = 1, _qtdJanela2x = 1, _indiceSeta = 0;
   int _moedasGanhasUltimaFase = 15;
   late List<List<int>> grade;
@@ -26,6 +25,8 @@ class _GameScreenState extends State<GameScreen> {
   Offset? _inicioToque;
   FerramentaBonus _ferramenta = FerramentaBonus.nenhuma;
   final Map<int, int> _estrelasPorFase = {};
+  final Set<String> _bonusGratisUsado = {};
+  final Set<(int, int)> _celulasBonus = {};
 
   @override
   void initState() {
@@ -33,49 +34,35 @@ class _GameScreenState extends State<GameScreen> {
     _carregarFase(1);
   }
 
-  bool _codigoAr(int v) => v == 5 || (v >= 50 && v <= 53);
+  bool _ehArCodigo(int v) => v == 5 || (v >= 50 && v <= 53);
 
   List<List<int>> _mapaFase(int fase) {
     final gNum = ((fase - 1) % 10) + 1;
     final base = (widget.blocoFases == 2 || fase > 10)
         ? GeradorFase11a20.obterFase(gNum, linhas: linhas, colunas: colunas)
         : GeradorFase1a10.obterFase(gNum, linhas: linhas, colunas: colunas);
-
-    final g = List.generate(
-      linhas,
-      (r) => List.generate(colunas, (c) {
-        final v = r < base.length && c < base[r].length ? base[r][c] : 0;
-        return _codigoAr(v) ? 0 : v;
-      }),
-    );
-
-    if (fase > 1) {
-      if (fase.isEven) {
-        for (int r = 0; r < linhas; r++) {
-          for (int c = 0; c < colunas ~/ 2; c++) {
-            final esp = colunas - 1 - c;
-            final tmp = g[r][c];
-            g[r][c] = g[r][esp];
-            g[r][esp] = tmp;
-          }
+    final g = List.generate(linhas, (r) => List.generate(colunas, (c) {
+      final v = (r < base.length && c < base[r].length) ? base[r][c] : 0;
+      return _ehArCodigo(v) ? 0 : v;
+    }));
+    if (fase > 1 && fase.isEven) {
+      for (int r = 0; r < linhas; r++) {
+        for (int c = 0; c < colunas ~/ 2; c++) {
+          final esp = colunas - 1 - c, tmp = g[r][c];
+          g[r][c] = g[r][esp];
+          g[r][esp] = tmp;
         }
       }
-      final er = (fase * 2) % (linhas - 2) + 1;
-      final ec = (fase * 3) % (colunas - 2) + 1;
-      if (g[er][ec] == 0) g[er][ec] = 3;
     }
-
-    for (int r = 0; r < linhas; r++) {
-      for (int c = 0; c < colunas; c++) {
-        if (_codigoAr(g[r][c])) g[r][c] = 0;
-      }
+    if (fase > 1) {
+      final er = (fase * 2) % (linhas - 2) + 1, ec = (fase * 3) % (colunas - 2) + 1;
+      if (g[er][ec] == 0) g[er][ec] = 3;
     }
     return g;
   }
 
   void _carregarFase(int numero) {
-    final f = ((numero - 1) % 28) + 1;
-    final g = _mapaFase(f);
+    final f = ((numero - 1) % 28) + 1, g = _mapaFase(f);
     int ir = 0, ic = 0;
     for (int r = 0; r < linhas; r++) {
       final c = g[r].indexOf(0);
@@ -96,17 +83,20 @@ class _GameScreenState extends State<GameScreen> {
       _ferramenta = FerramentaBonus.nenhuma;
       _mostrandoConclusao = false;
       _mostrandoSeletorFases = false;
+      _celulasBonus.clear();
+      _qtdAr = _bonusGratisUsado.contains('$f:ar') ? 0 : 1;
+      _qtdJanela2x = _bonusGratisUsado.contains('$f:janela') ? 0 : 1;
     });
   }
 
   bool _bloqueado(int r, int c) => r < 0 || r >= linhas || c < 0 || c >= colunas || grade[r][c] != 0;
 
-  bool _encostaEmObjeto(int r, int c, Set<(int, int)> ocupadas) {
-    for (final (dr, dc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
-      final nr = r + dr, nc = c + dc;
-      if (ocupadas.contains((nr, nc))) continue;
-      if (nr >= 0 && nr < linhas && nc >= 0 && nc < colunas && grade[nr][nc] != 0) {
-        return true;
+  bool _encostaEmFixo(Set<(int, int)> ocupadas) {
+    for (final (r, c) in ocupadas) {
+      for (final (dr, dc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
+        final nr = r + dr, nc = c + dc;
+        if (ocupadas.contains((nr, nc)) || _celulasBonus.contains((nr, nc))) continue;
+        if (nr >= 0 && nr < linhas && nc >= 0 && nc < colunas && grade[nr][nc] != 0) return true;
       }
     }
     return false;
@@ -120,11 +110,8 @@ class _GameScreenState extends State<GameScreen> {
       if (cod < 50 || cod > 53) continue;
       final seta = direcoesSeta.firstWhere((d) => d.codigo == cod);
       int endR = arR, endC = arC;
-      while (endR + seta.dr >= 0 &&
-          endR + seta.dr < linhas &&
-          endC + seta.dc >= 0 &&
-          endC + seta.dc < colunas &&
-          grade[endR + seta.dr][endC + seta.dc] == cod) {
+      while (endR + seta.dr >= 0 && endR + seta.dr < linhas && endC + seta.dc >= 0 &&
+          endC + seta.dc < colunas && grade[endR + seta.dr][endC + seta.dc] == cod) {
         endR += seta.dr;
         endC += seta.dc;
       }
@@ -200,60 +187,37 @@ class _GameScreenState extends State<GameScreen> {
 
   void _colocarBonus(int r1, int c1) {
     final isAr = _ferramenta == FerramentaBonus.ar;
-    if (!isAr) {
-      if (_qtdJanela2x <= 0 || r1 < 0 || c1 < 0 || r1 >= linhas || c1 >= colunas) {
-        _aviso('Toque dentro da grade da parede para colocar a janela.');
+    final r2 = isAr && !_horizontal ? r1 + 1 : r1;
+    final c2 = isAr && _horizontal ? c1 + 1 : c1;
+    final ocupadas = isAr ? {(r1, c1), (r2, c2)} : {(r1, c1)};
+    if ((isAr ? _qtdAr : _qtdJanela2x) <= 0 || r1 < 0 || c1 < 0 || r2 >= linhas || c2 >= colunas) {
+      _aviso('Sem espaço livre nessa posição.');
+      return;
+    }
+    for (final (r, c) in ocupadas) {
+      if (grade[r][c] != 0 || (r == pincelLinha && c == pincelColuna)) {
+        _aviso('Escolha células livres sem o pincel.');
         return;
       }
-      if (grade[r1][c1] != 0 || (r1 == pincelLinha && c1 == pincelColuna)) {
-        _aviso('Escolha 1 célula livre sem o pincel.');
-        return;
-      }
-      if (_encostaEmObjeto(r1, c1, {(r1, c1)})) {
-        _aviso('Não pode colocar objeto encostado em outro para não travar a fase.');
-        return;
-      }
-      setState(() {
-        grade = [
-          for (int r = 0; r < linhas; r++)
-            [
-              for (int c = 0; c < colunas; c++)
-                (r == r1 && c == c1) ? 2 : grade[r][c],
-            ],
-        ];
-        _qtdJanela2x--;
-        _ferramenta = FerramentaBonus.nenhuma;
-      });
+    }
+    if (_encostaEmFixo(ocupadas)) {
+      _aviso('Só pode encostar em outro bônus.');
       return;
     }
-
-    final r2 = _horizontal ? r1 : r1 + 1, c2 = _horizontal ? c1 + 1 : c1;
-    if (_qtdAr <= 0 || r1 < 0 || c1 < 0 || r2 >= linhas || c2 >= colunas) {
-      _aviso('Sem espaço para os 2 blocos nessa posição.');
-      return;
-    }
-    final noPincel = (r1 == pincelLinha && c1 == pincelColuna) || (r2 == pincelLinha && c2 == pincelColuna);
-    if (grade[r1][c1] != 0 || grade[r2][c2] != 0 || noPincel) {
-      _aviso('Escolha 2 células livres sem o pincel.');
-      return;
-    }
-    final ocupadas = {(r1, c1), (r2, c2)};
-    if (_encostaEmObjeto(r1, c1, ocupadas) || _encostaEmObjeto(r2, c2, ocupadas)) {
-      _aviso('Não pode colocar objeto encostado em outro para não travar a fase.');
-      return;
-    }
+    final cod = isAr ? direcoesSeta[_indiceSeta].codigo : 2;
     setState(() {
       grade = [
-        for (int r = 0; r < linhas; r++)
-          [
-            for (int c = 0; c < colunas; c++)
-              ((r == r1 && c == c1) || (r == r2 && c == c2))
-                  ? direcoesSeta[_indiceSeta].codigo
-                  : grade[r][c],
-          ],
+        for (int r = 0; r < linhas; r++) [for (int c = 0; c < colunas; c++) ocupadas.contains((r, c)) ? cod : grade[r][c]],
       ];
-      _qtdAr--;
+      _celulasBonus.addAll(ocupadas);
       _ferramenta = FerramentaBonus.nenhuma;
+      if (isAr) {
+        _qtdAr--;
+        _bonusGratisUsado.add('$faseAtual:ar');
+      } else {
+        _qtdJanela2x--;
+        _bonusGratisUsado.add('$faseAtual:janela');
+      }
     });
   }
 
@@ -277,28 +241,27 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  Widget _arvore() => SizedBox(
+  Widget _arvore() => const SizedBox(
         width: 56,
         height: 92,
-        child: Stack(
-          alignment: Alignment.bottomCenter,
-          children: [
-            Positioned(bottom: 0, child: Container(width: 10, height: 28, color: const Color(0xFF8B5A2B))),
-            Positioned(
-              bottom: 22,
-              child: Container(
-                width: 56,
-                height: 54,
-                decoration: BoxDecoration(color: const Color(0xFF4CAF50), borderRadius: BorderRadius.circular(28)),
-              ),
+        child: Stack(alignment: Alignment.bottomCenter, children: [
+          Positioned(bottom: 0, child: ColoredBox(color: Color(0xFF8B5A2B), child: SizedBox(width: 10, height: 28))),
+          Positioned(
+            bottom: 22,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: Color(0xFF4CAF50), borderRadius: BorderRadius.all(Radius.circular(28))),
+              child: SizedBox(width: 56, height: 54),
             ),
-            Positioned(
-              bottom: 34,
-              left: 4,
-              child: Container(width: 24, height: 24, decoration: const BoxDecoration(color: Color(0xFF66BB6A), shape: BoxShape.circle)),
+          ),
+          Positioned(
+            bottom: 34,
+            left: 4,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: Color(0xFF66BB6A), shape: BoxShape.circle),
+              child: SizedBox(width: 24, height: 24),
             ),
-          ],
-        ),
+          ),
+        ]),
       );
 
   @override
@@ -308,206 +271,181 @@ class _GameScreenState extends State<GameScreen> {
     final corTinta = CenarioTema.porCapitulo(widget.capitulo).corTintaPadrao;
 
     return Scaffold(
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              Expanded(
-                child: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFFBAE6FD), Color(0xFF7DD3FC), Color(0xFF38BDF8)],
+      body: Stack(children: [
+        Column(children: [
+          Expanded(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                    colors: [Color(0xFFBAE6FD), Color(0xFF7DD3FC), Color(0xFF38BDF8)]),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Column(children: [
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    IconButton(onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.arrow_back, color: Colors.white, size: 28)),
+                    Text('Cap. ${widget.capitulo} • Fase $faseAtual',
+                        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white)),
+                    IconButton(onPressed: () => _carregarFase(faseAtual),
+                        icon: const Icon(Icons.refresh, color: Colors.white, size: 28)),
+                  ]),
+                  SizedBox(
+                    width: 240,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: pct / 100,
+                        minHeight: 8,
+                        backgroundColor: Colors.white.withValues(alpha: 0.45),
+                        valueColor: AlwaysStoppedAnimation<Color>(corTinta),
+                      ),
                     ),
                   ),
-                  child: SafeArea(
-                    bottom: false,
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            IconButton(
-                              onPressed: () => Navigator.pop(context),
-                              icon: const Icon(Icons.arrow_back, color: Colors.white, size: 28),
-                            ),
-                            Text('Cap. ${widget.capitulo} • Fase $faseAtual',
-                                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white)),
-                            IconButton(
-                              onPressed: () => _carregarFase(faseAtual),
-                              icon: const Icon(Icons.refresh, color: Colors.white, size: 28),
-                            ),
-                          ],
-                        ),
-                        SizedBox(
-                          width: 240,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: LinearProgressIndicator(
-                              value: pct / 100,
-                              minHeight: 8,
-                              backgroundColor: Colors.white.withValues(alpha: 0.45),
-                              valueColor: AlwaysStoppedAnimation<Color>(corTinta),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text('Pintado: $pct%',
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (ctx, cns) {
-                              final celula = (((cns.maxWidth - 135) / colunas) < ((cns.maxHeight - 90) / linhas)
-                                      ? ((cns.maxWidth - 135) / colunas)
-                                      : ((cns.maxHeight - 90) / linhas))
-                                  .clamp(32.0, 42.0);
-                              final wGrade = colunas * celula, hGrade = linhas * celula;
-                              final hTelhado = celula * 0.72 + 16;
-                              final baseAltura = 10;
-                              final topoGradeY = cns.maxHeight - baseAltura - hGrade;
-                              final esqGradeX = (cns.maxWidth - wGrade) / 2;
+                  const SizedBox(height: 4),
+                  Text('Pintado: $pct%',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                  Expanded(
+                    child: LayoutBuilder(builder: (ctx, cns) {
+                      final celula = (((cns.maxWidth - 135) / colunas) < ((cns.maxHeight - 90) / linhas)
+                              ? ((cns.maxWidth - 135) / colunas)
+                              : ((cns.maxHeight - 90) / linhas))
+                          .clamp(32.0, 42.0);
+                      final wGrade = colunas * celula, hGrade = linhas * celula;
+                      final topoGradeY = cns.maxHeight - 10.0 - hGrade;
+                      final esqGradeX = (cns.maxWidth - wGrade) / 2;
 
-                              return GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTapUp: (d) {
-                                  if (_ferramenta == FerramentaBonus.nenhuma) return;
-                                  final r = ((d.localPosition.dy - topoGradeY) / celula).floor();
-                                  final c = ((d.localPosition.dx - esqGradeX) / celula).floor();
-                                  _colocarBonus(r, c);
-                                },
-                                onPanStart: (d) {
-                                  if (_ferramenta == FerramentaBonus.nenhuma) {
-                                    _inicioToque = d.localPosition;
-                                    _moveuNoToque = false;
-                                  }
-                                },
-                                onPanUpdate: (d) {
-                                  if (_ferramenta != FerramentaBonus.nenhuma || _moveuNoToque || _inicioToque == null) return;
-                                  final delta = d.localPosition - _inicioToque!;
-                                  if (delta.distance < 18) return;
-                                  _moveuNoToque = true;
-                                  delta.dx.abs() > delta.dy.abs()
-                                      ? _deslizar(0, delta.dx > 0 ? 1 : -1)
-                                      : _deslizar(delta.dy > 0 ? 1 : -1, 0);
-                                },
-                                onPanEnd: (_) {
-                                  _inicioToque = null;
-                                  _moveuNoToque = false;
-                                },
-                                child: Stack(
-                                  children: [
-                                    Positioned(left: 4, bottom: 0, child: _arvore()),
-                                    Positioned(right: 4, bottom: 0, child: _arvore()),
-                                    Positioned(
-                                      left: 0,
-                                      right: 0,
-                                      bottom: 0,
-                                      child: Center(
-                                        child: Parede(
-                                          linhas: linhas,
-                                          colunas: colunas,
-                                          grade: grade,
-                                          pintado: pintado,
-                                          pincelLinha: pincelLinha,
-                                          pincelColuna: pincelColuna,
-                                          corTinta: corTinta,
-                                          capitulo: widget.capitulo,
-                                          tamanhoCelula: celula,
-                                        ),
-                                      ),
-                                    ),
-                                    if (_ferramenta != FerramentaBonus.nenhuma)
-                                      Positioned(
-                                        left: esqGradeX,
-                                        top: topoGradeY.clamp(hTelhado, cns.maxHeight),
-                                        width: wGrade,
-                                        height: hGrade,
-                                        child: IgnorePointer(
-                                          child: Container(
-                                            decoration: BoxDecoration(border: Border.all(color: const Color(0xFF16A34A), width: 2)),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              );
-                            },
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapUp: (d) {
+                          if (_ferramenta != FerramentaBonus.nenhuma) {
+                            _colocarBonus(((d.localPosition.dy - topoGradeY) / celula).floor(),
+                                ((d.localPosition.dx - esqGradeX) / celula).floor());
+                          }
+                        },
+                        onPanStart: (d) {
+                          if (_ferramenta == FerramentaBonus.nenhuma) {
+                            _inicioToque = d.localPosition;
+                            _moveuNoToque = false;
+                          }
+                        },
+                        onPanUpdate: (d) {
+                          if (_ferramenta != FerramentaBonus.nenhuma || _moveuNoToque || _inicioToque == null) return;
+                          final delta = d.localPosition - _inicioToque!;
+                          if (delta.distance < 18) return;
+                          _moveuNoToque = true;
+                          delta.dx.abs() > delta.dy.abs()
+                              ? _deslizar(0, delta.dx > 0 ? 1 : -1)
+                              : _deslizar(delta.dy > 0 ? 1 : -1, 0);
+                        },
+                        onPanEnd: (_) {
+                          _inicioToque = null;
+                          _moveuNoToque = false;
+                        },
+                        child: Stack(children: [
+                          Positioned(left: 4, bottom: 0, child: _arvore()),
+                          Positioned(right: 4, bottom: 0, child: _arvore()),
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: Center(
+                              child: Parede(
+                                linhas: linhas,
+                                colunas: colunas,
+                                grade: grade,
+                                pintado: pintado,
+                                pincelLinha: pincelLinha,
+                                pincelColuna: pincelColuna,
+                                corTinta: corTinta,
+                                capitulo: widget.capitulo,
+                                tamanhoCelula: celula,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                          if (_ferramenta != FerramentaBonus.nenhuma)
+                            Positioned(
+                              left: esqGradeX,
+                              top: topoGradeY.clamp(celula * 0.72 + 16, cns.maxHeight),
+                              width: wGrade,
+                              height: hGrade,
+                              child: IgnorePointer(
+                                child: Container(
+                                    decoration: BoxDecoration(border: Border.all(color: const Color(0xFF16A34A), width: 2))),
+                              ),
+                            ),
+                        ]),
+                      );
+                    }),
                   ),
-                ),
+                ]),
               ),
-              Container(width: double.infinity, height: 22, color: const Color(0xFF9CA3AF)),
-              Container(
-                width: double.infinity,
-                height: 46,
-                color: const Color(0xFF374151),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: List.generate(
-                    6,
-                    (_) => Container(
-                      width: 34,
-                      height: 6,
-                      decoration: BoxDecoration(color: const Color(0xFFFBBF24), borderRadius: BorderRadius.circular(3)),
-                    ),
-                  ),
-                ),
-              ),
-              MenuFase(
-                moedas: _moedas,
-                qtdAr: _qtdAr,
-                qtdJanela2x: _qtdJanela2x,
-                horizontal: _horizontal,
-                indiceSeta: _indiceSeta,
-                ferramenta: _ferramenta,
-                onAlternarOrientacao: () => setState(() => _horizontal = !_horizontal),
-                onAlternarSeta: () => setState(() => _indiceSeta = (_indiceSeta + 1) % direcoesSeta.length),
-                onSelecionarAr: () => _alternarFerramenta(FerramentaBonus.ar, _qtdAr, true),
-                onSelecionarJanela2x: () => _alternarFerramenta(FerramentaBonus.janela2x, _qtdJanela2x, false),
-                onAbrirFases: () => setState(() => _mostrandoSeletorFases = true),
-                onAbrirLoja: () => abrirLojaMenuFase(
-                  context: context,
-                  moedas: _moedas,
-                  qtdAr: _qtdAr,
-                  qtdJanela2x: _qtdJanela2x,
-                  onAtualizarEstado: (s, a, j) => setState(() {
-                    _moedas = s;
-                    _qtdAr = a;
-                    _qtdJanela2x = j;
-                  }),
-                  onVerVideo: _verVideo,
-                ),
-              ),
-            ],
+            ),
           ),
-          if (_mostrandoConclusao)
-            Positioned.fill(
-              child: TelaConclusaoFase(
-                faseConcluida: faseAtual,
-                estrelas: _estrelasPorFase[faseAtual] ?? 3,
-                moedasGanhas: _moedasGanhasUltimaFase,
-                moedasTotais: _moedas,
-                onProximaFase: () => _carregarFase(faseAtual + 1),
-                onRepetir: () => _carregarFase(faseAtual),
-                onVoltarInicio: () => Navigator.pop(context),
+          const ColoredBox(color: Color(0xFF9CA3AF), child: SizedBox(width: double.infinity, height: 22)),
+          ColoredBox(
+            color: const Color(0xFF374151),
+            child: SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: List.generate(6, (_) => DecoratedBox(
+                  decoration: BoxDecoration(color: const Color(0xFFFBBF24), borderRadius: BorderRadius.circular(3)),
+                  child: const SizedBox(width: 34, height: 6),
+                )),
               ),
             ),
-          if (_mostrandoSeletorFases)
-            Positioned.fill(
-              child: TelaSelecaoFases(
-                faseAtual: faseAtual,
-                maiorFaseLiberada: _maiorFaseLiberada,
-                estrelasPorFase: _estrelasPorFase,
-                onSelecionarFase: _carregarFase,
-                onFechar: () => setState(() => _mostrandoSeletorFases = false),
-              ),
+          ),
+          MenuFase(
+            moedas: _moedas,
+            qtdAr: _qtdAr,
+            qtdJanela2x: _qtdJanela2x,
+            horizontal: _horizontal,
+            indiceSeta: _indiceSeta,
+            ferramenta: _ferramenta,
+            onAlternarOrientacao: () => setState(() => _horizontal = !_horizontal),
+            onAlternarSeta: () => setState(() => _indiceSeta = (_indiceSeta + 1) % direcoesSeta.length),
+            onSelecionarAr: () => _alternarFerramenta(FerramentaBonus.ar, _qtdAr, true),
+            onSelecionarJanela2x: () => _alternarFerramenta(FerramentaBonus.janela2x, _qtdJanela2x, false),
+            onAbrirFases: () => setState(() => _mostrandoSeletorFases = true),
+            onAbrirLoja: () => abrirLojaMenuFase(
+              context: context,
+              moedas: _moedas,
+              qtdAr: _qtdAr,
+              qtdJanela2x: _qtdJanela2x,
+              onAtualizarEstado: (s, a, j) => setState(() {
+                _moedas = s;
+                _qtdAr = a;
+                _qtdJanela2x = j;
+              }),
+              onVerVideo: _verVideo,
             ),
-        ],
-      ),
+          ),
+        ]),
+        if (_mostrandoConclusao)
+          Positioned.fill(
+            child: TelaConclusaoFase(
+              faseConcluida: faseAtual,
+              estrelas: _estrelasPorFase[faseAtual] ?? 3,
+              moedasGanhas: _moedasGanhasUltimaFase,
+              moedasTotais: _moedas,
+              onProximaFase: () => _carregarFase(faseAtual + 1),
+              onRepetir: () => _carregarFase(faseAtual),
+              onVoltarInicio: () => Navigator.pop(context),
+            ),
+          ),
+        if (_mostrandoSeletorFases)
+          Positioned.fill(
+            child: TelaSelecaoFases(
+              faseAtual: faseAtual,
+              maiorFaseLiberada: _maiorFaseLiberada,
+              estrelasPorFase: _estrelasPorFase,
+              onSelecionarFase: _carregarFase,
+              onFechar: () => setState(() => _mostrandoSeletorFases = false),
+            ),
+          ),
+      ]),
     );
   }
 }
