@@ -59,7 +59,12 @@ class _GameScreenState extends State<GameScreen> {
         : GeradorFase1a10.obterFase(gNum, linhas: linhas, colunas: colunas);
     final g = List.generate(
       linhas,
-      (r) => List.generate(colunas, (c) => r < base.length && c < base[r].length ? base[r][c] : 0),
+      (r) => List.generate(colunas, (c) {
+        final val = r < base.length && c < base[r].length ? base[r][c] : 0;
+        // Garante que ar-condicionado (5 ou 50..59) não nasça como obstáculo inicial
+        if (val == 5 || (val >= 50 && val <= 59)) return 0;
+        return val;
+      }),
     );
     if (fase <= 1) return g;
     if (fase.isEven) {
