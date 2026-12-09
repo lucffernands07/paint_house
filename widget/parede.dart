@@ -450,16 +450,14 @@ class _ParedePainter extends CustomPainter {
   }
 
   void _desenharRalo(Canvas canvas, Rect rect) {
-    final base = rect.deflate(rect.width * 0.15);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(base, const Radius.circular(3)),
-      Paint()..color = const Color(0xFF8C95A0),
-    );
+    // Preenche o bloco inteiro sem borda branca
+    final cheio = Rect.fromLTWH(rect.left, rect.top, rect.width + 0.6, rect.height + 0.6);
+    canvas.drawRect(cheio, Paint()..color = const Color(0xFF8C95A0));
     final frestaPaint = Paint()..color = const Color(0xFF2F3640);
-    final espaco = base.height / 5;
+    final espaco = rect.height / 5;
     for (int i = 1; i <= 4; i++) {
       canvas.drawRect(
-        Rect.fromLTWH(base.left + 4, base.top + i * espaco - 1.5, base.width - 8, 3),
+        Rect.fromLTWH(rect.left + rect.width * 0.14, rect.top + i * espaco - 1.5, rect.width * 0.72, 3),
         frestaPaint,
       );
     }
