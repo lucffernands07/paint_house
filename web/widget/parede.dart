@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 
 class Parede extends StatelessWidget {
@@ -179,6 +180,17 @@ class _ParedePainter extends CustomPainter {
     required this.tamanhoCelula,
   });
 
+  static bool _ehArCondicionado(int tipo) => tipo == 5 || (tipo >= 50 && tipo <= 53);
+
+  static double _anguloSeta(int tipo) {
+    return switch (tipo) {
+      51 => pi, // esquerda
+      52 => pi / 2, // baixo
+      53 => -pi / 2, // cima
+      _ => 0, // direita
+    };
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final tintaPaint = Paint()..color = corTinta;
@@ -238,24 +250,30 @@ class _ParedePainter extends CustomPainter {
         } else if (tipo == 4) {
           visitadoBloco[r][c] = true;
           _desenharRalo(canvas, rect);
-        } else if (tipo == 5) {
-          if (c + 1 < colunas && grade[r][c + 1] == 5 && !visitadoBloco[r][c + 1]) {
+        } else if (_ehArCondicionado(tipo)) {
+          if (c + 1 < colunas &&
+              _ehArCondicionado(grade[r][c + 1]) &&
+              !visitadoBloco[r][c + 1]) {
             visitadoBloco[r][c] = true;
             visitadoBloco[r][c + 1] = true;
             _desenharArCondicionado(
               canvas,
               Rect.fromLTWH(c * tamanhoCelula, r * tamanhoCelula, tamanhoCelula * 2, tamanhoCelula),
+              anguloSeta: _anguloSeta(tipo),
             );
-          } else if (r + 1 < linhas && grade[r + 1][c] == 5 && !visitadoBloco[r + 1][c]) {
+          } else if (r + 1 < linhas &&
+              _ehArCondicionado(grade[r + 1][c]) &&
+              !visitadoBloco[r + 1][c]) {
             visitadoBloco[r][c] = true;
             visitadoBloco[r + 1][c] = true;
             _desenharArCondicionado(
               canvas,
               Rect.fromLTWH(c * tamanhoCelula, r * tamanhoCelula, tamanhoCelula, tamanhoCelula * 2),
+              anguloSeta: _anguloSeta(tipo),
             );
           } else {
             visitadoBloco[r][c] = true;
-            _desenharArCondicionado(canvas, rect);
+            _desenharArCondicionado(canvas, rect, anguloSeta: _anguloSeta(tipo));
           }
         } else if (tipo == 60 || tipo == 61) {
           final isCinza = tipo == 61;
@@ -342,13 +360,12 @@ class _ParedePainter extends CustomPainter {
     }
   }
 
-  void _desenharArCondicionado(Canvas canvas, Rect rect) {
-    // Gabinete arredondado estilo referência (2 blocos)
+  void _desenharArCondicionado(Canvas canvas, Rect rect, {required double anguloSeta}) {
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect, const Radius.circular(6)),
       Paint()..color = const Color(0xFFE5E7EB),
     );
-    // Área reservada à esquerda para seta direcional futura
+
     final areaSeta = Rect.fromLTWH(
       rect.left + rect.width * 0.06,
       rect.top + rect.height * 0.14,
@@ -360,7 +377,30 @@ class _ParedePainter extends CustomPainter {
       Paint()..color = const Color(0xFFD1D5DB),
     );
 
-    // Ventilador escuro com pás azuis à direita
+    // Seta direcional no lugar das frestas laterais
+    final raioSeta = min(areaSeta.width, areaSeta.height) * 0.34;
+    canvas.save();
+    canvas.translate(areaSeta.center.dx, areaSeta.center.dy);
+    canvas.rotate(anguloSeta);
+    final setaPaint = Paint()
+      ..color = const Color(0xFF1E6F9F)
+      ..strokeWidth = max(2.2, raioSeta * 0.28)
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawLine(
+      Offset(-raioSeta * 0.75, 0),
+      Offset(raioSeta * 0.65, 0),
+      setaPaint,
+    );
+    final ponta = Path()
+      ..moveTo(raioSeta * 0.15, -raioSeta * 0.55)
+      ..lineTo(raioSeta * 0.75, 0)
+      ..lineTo(raioSeta * 0.15, raioSeta * 0.55);
+    canvas.drawPath(ponta, setaPaint);
+    canvas.restore();
+
     final raio = min(rect.height * 0.38, rect.width * 0.24);
     final centro = Offset(rect.left + rect.width * 0.68, rect.center.dy);
     canvas.drawCircle(centro, raio, Paint()..color = const Color(0xFF4B5563));
@@ -369,7 +409,7 @@ class _ParedePainter extends CustomPainter {
     for (int i = 0; i < 4; i++) {
       canvas.save();
       canvas.translate(centro.dx, centro.dy);
-      canvas.rotate(i * (3.14159265 / 2));
+      canvas.rotate(i * (pi / 2));
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(raio * 0.15, -raio * 0.22, raio * 0.72, raio * 0.44),
@@ -387,7 +427,6 @@ class _ParedePainter extends CustomPainter {
     final detalheCor = isCinza ? const Color(0xFF475569) : const Color(0xFF5C2C0C);
     canvas.drawRect(rect, Paint()..color = corpoCor);
     canvas.drawRect(rect.deflate(rect.width * 0.16), Paint()..color = detalheCor);
-    // Maçaneta
     canvas.drawCircle(
       Offset(rect.right - rect.width * 0.24, rect.center.dy),
       max(2.5, rect.width * 0.07),
