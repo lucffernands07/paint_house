@@ -10,6 +10,12 @@ enum TipoObstaculo {
   janelaDupla,
 }
 
+enum DirecaoAr {
+  esquerda,
+  direita,
+  ambos,
+}
+
 class ObstaculoGrade {
   final TipoObstaculo tipo;
   final int linha;
@@ -17,6 +23,7 @@ class ObstaculoGrade {
   final int largura;
   final int altura;
   final int variacaoCor; // 0 = marrom, 1 = cinza (para porta)
+  final DirecaoAr direcaoAr;
 
   const ObstaculoGrade({
     required this.tipo,
@@ -25,7 +32,28 @@ class ObstaculoGrade {
     required this.largura,
     required this.altura,
     this.variacaoCor = 0,
+    this.direcaoAr = DirecaoAr.ambos,
   });
+
+  ObstaculoGrade copyWith({
+    TipoObstaculo? tipo,
+    int? linha,
+    int? coluna,
+    int? largura,
+    int? altura,
+    int? variacaoCor,
+    DirecaoAr? direcaoAr,
+  }) {
+    return ObstaculoGrade(
+      tipo: tipo ?? this.tipo,
+      linha: linha ?? this.linha,
+      coluna: coluna ?? this.coluna,
+      largura: largura ?? this.largura,
+      altura: altura ?? this.altura,
+      variacaoCor: variacaoCor ?? this.variacaoCor,
+      direcaoAr: direcaoAr ?? this.direcaoAr,
+    );
+  }
 }
 
 class FaseGerada {
@@ -52,10 +80,17 @@ class GeradorFase1a10 {
   static const int linhas = 7;
   static const int colunas = 6;
 
+  static DirecaoAr _direcaoPorFase(int faseClamp) {
+    if (faseClamp % 3 == 1) return DirecaoAr.direita;
+    if (faseClamp % 3 == 2) return DirecaoAr.esquerda;
+    return DirecaoAr.ambos;
+  }
+
   static List<ObstaculoGrade> _layoutBase(int faseClamp, int corPorta) {
     final usarPortaNoCanto = faseClamp.isEven;
     final cantoEsquerdo = (faseClamp % 4) < 2;
     final colCanto = cantoEsquerdo ? 0 : colunas - 1;
+    final direcaoAr = _direcaoPorFase(faseClamp);
 
     final cantoFixo = usarPortaNoCanto
         ? ObstaculoGrade(
@@ -75,6 +110,14 @@ class GeradorFase1a10 {
           );
 
     return [
+      ObstaculoGrade(
+        tipo: TipoObstaculo.arCondicionado,
+        linha: 3,
+        coluna: 2,
+        largura: 2,
+        altura: 1,
+        direcaoAr: direcaoAr,
+      ),
       ObstaculoGrade(tipo: TipoObstaculo.madeira, linha: 1, coluna: 0, largura: 2, altura: 1),
       ObstaculoGrade(tipo: TipoObstaculo.janela, linha: 2, coluna: 5, largura: 1, altura: 2),
       ObstaculoGrade(
@@ -155,7 +198,11 @@ class GeradorFase1a10 {
         TipoObstaculo.janela => 2,
         TipoObstaculo.jardineira => 3,
         TipoObstaculo.ralo => 4,
-        TipoObstaculo.arCondicionado => 5,
+        TipoObstaculo.arCondicionado => switch (obs.direcaoAr) {
+            DirecaoAr.esquerda => 51,
+            DirecaoAr.direita => 52,
+            DirecaoAr.ambos => 5,
+          },
         TipoObstaculo.porta => obs.variacaoCor == 1 ? 61 : 60,
         TipoObstaculo.janelaDupla => 7,
       };
