@@ -22,7 +22,7 @@ class ObstaculoGrade {
   final int coluna;
   final int largura;
   final int altura;
-  final int variacaoCor; // 0 = marrom, 1 = cinza (para porta)
+  final int variacaoCor;
   final DirecaoAr direcaoAr;
 
   const ObstaculoGrade({
@@ -110,14 +110,6 @@ class GeradorFase1a10 {
           );
 
     return [
-      ObstaculoGrade(
-        tipo: TipoObstaculo.arCondicionado,
-        linha: 3,
-        coluna: 2,
-        largura: 2,
-        altura: 1,
-        direcaoAr: direcaoAr,
-      ),
       ObstaculoGrade(tipo: TipoObstaculo.madeira, linha: 1, coluna: 0, largura: 2, altura: 1),
       ObstaculoGrade(tipo: TipoObstaculo.janela, linha: 2, coluna: 5, largura: 1, altura: 2),
       ObstaculoGrade(
@@ -128,13 +120,14 @@ class GeradorFase1a10 {
         altura: 1,
       ),
       cantoFixo,
+      if (direcaoAr == DirecaoAr.ambos) ...[],
     ];
   }
 
   static FaseGerada gerar({required int numeroFase, required int capitulo}) {
     final faseClamp = numeroFase.clamp(1, 10);
     final rng = Random(capitulo * 1000 + faseClamp * 31);
-    final corPorta = rng.nextInt(2); // 0 = marrom, 1 = cinza
+    final corPorta = rng.nextInt(2);
     final bloqueado = List.generate(linhas, (_) => List.filled(colunas, false));
     final obstaculos = <ObstaculoGrade>[];
 
@@ -232,13 +225,7 @@ class GeradorFase1a10 {
     final pintado = List.generate(h, (_) => List.filled(w, false));
     pintado[sr][sc] = true;
 
-    const dirs = [
-      (1, 0),
-      (0, 1),
-      (-1, 0),
-      (0, -1),
-    ];
-
+    const dirs = [(1, 0), (0, 1), (-1, 0), (0, -1)];
     final visitadosEstado = <String>{};
     int passos = 0;
 
