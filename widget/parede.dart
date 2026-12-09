@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 
 class Parede extends StatelessWidget {
@@ -33,32 +34,6 @@ class Parede extends StatelessWidget {
         pincelLinha < linhas &&
         pincelColuna >= 0 &&
         pincelColuna < colunas;
-
-    final bonusWidgets = <Widget>[];
-    for (int r = 0; r < linhas; r++) {
-      for (int c = 0; c < colunas; c++) {
-        final tipo = (r < grade.length && c < grade[r].length) ? grade[r][c] : 0;
-        if (tipo == 5) {
-          bonusWidgets.add(
-            Positioned(
-              left: c * tamanhoCelula,
-              top: r * tamanhoCelula,
-              width: tamanhoCelula,
-              height: tamanhoCelula,
-              child: IgnorePointer(
-                child: Image.network(
-                  'icons/bonus-object.png',
-                  fit: BoxFit.fill,
-                  errorBuilder: (_, __, ___) => CustomPaint(
-                    painter: _BonusFallbackPainter(),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-      }
-    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -101,7 +76,6 @@ class Parede extends StatelessWidget {
                   tamanhoCelula: tamanhoCelula,
                 ),
               ),
-              ...bonusWidgets,
               if (mostrarPincel)
                 Positioned(
                   left: pincelColuna * tamanhoCelula - tamanhoCelula * 0.12,
@@ -206,6 +180,17 @@ class _ParedePainter extends CustomPainter {
     required this.tamanhoCelula,
   });
 
+  static bool _ehArCondicionado(int tipo) => tipo == 5 || (tipo >= 50 && tipo <= 53);
+
+  static double _anguloSeta(int tipo) {
+    return switch (tipo) {
+      51 => pi,
+      52 => pi / 2,
+      53 => -pi / 2,
+      _ => 0,
+    };
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final tintaPaint = Paint()..color = corTinta;
@@ -240,8 +225,11 @@ class _ParedePainter extends CustomPainter {
       }
     }
 
+    final visitadoBloco = List.generate(linhas, (_) => List.filled(colunas, false));
+
     for (int r = 0; r < linhas; r++) {
       for (int c = 0; c < colunas; c++) {
+        if (visitadoBloco[r][c]) continue;
         final tipo = (r < grade.length && c < grade[r].length) ? grade[r][c] : 0;
         final rect = Rect.fromLTWH(
           c * tamanhoCelula,
@@ -251,13 +239,75 @@ class _ParedePainter extends CustomPainter {
         );
 
         if (tipo == 1) {
+          visitadoBloco[r][c] = true;
           _desenharMadeira(canvas, rect);
         } else if (tipo == 2) {
+          visitadoBloco[r][c] = true;
           _desenharJanela(canvas, rect);
         } else if (tipo == 3) {
+          visitadoBloco[r][c] = true;
           _desenharJardineira(canvas, rect);
         } else if (tipo == 4) {
+          visitadoBloco[r][c] = true;
           _desenharRalo(canvas, rect);
+        } else if (_ehArCondicionado(tipo)) {
+          if (c + 1 < colunas &&
+              _ehArCondicionado(grade[r][c + 1]) &&
+              !visitadoBloco[r][c + 1]) {
+            visitadoBloco[r][c] = true;
+            visitadoBloco[r][c + 1] = true;
+            _desenharArCondicionado(
+              canvas,
+              Rect.fromLTWH(c * tamanhoCelula, r * tamanhoCelula, tamanhoCelula * 2, tamanhoCelula),
+              anguloSeta: _anguloSeta(tipo),
+            );
+          } else if (r + 1 < linhas &&
+              _ehArCondicionado(grade[r + 1][c]) &&
+              !visitadoBloco[r + 1][c]) {
+            visitadoBloco[r][c] = true;
+            visitadoBloco[r + 1][c] = true;
+            _desenharArCondicionado(
+              canvas,
+              Rect.fromLTWH(c * tamanhoCelula, r * tamanhoCelula, tamanhoCelula, tamanhoCelula * 2),
+              anguloSeta: _anguloSeta(tipo),
+            );
+          } else {
+            visitadoBloco[r][c] = true;
+            _desenharArCondicionado(canvas, rect, anguloSeta: _anguloSeta(tipo));
+          }
+        } else if (tipo == 60 || tipo == 61) {
+          final isCinza = tipo == 61;
+          if (r + 1 < linhas && grade[r + 1][c] == tipo && !visitadoBloco[r + 1][c]) {
+            visitadoBloco[r][c] = true;
+            visitadoBloco[r + 1][c] = true;
+            _desenharPorta(
+              canvas,
+              Rect.fromLTWH(c * tamanhoCelula, r * tamanhoCelula, tamanhoCelula, tamanhoCelula * 2),
+              isCinza: isCinza,
+            );
+          } else {
+            visitadoBloco[r][c] = true;
+            _desenharPorta(canvas, rect, isCinza: isCinza);
+          }
+        } else if (tipo == 7) {
+          if (c + 1 < colunas && grade[r][c + 1] == 7 && !visitadoBloco[r][c + 1]) {
+            visitadoBloco[r][c] = true;
+            visitadoBloco[r][c + 1] = true;
+            _desenharJanelaDupla(
+              canvas,
+              Rect.fromLTWH(c * tamanhoCelula, r * tamanhoCelula, tamanhoCelula * 2, tamanhoCelula),
+            );
+          } else if (r + 1 < linhas && grade[r + 1][c] == 7 && !visitadoBloco[r + 1][c]) {
+            visitadoBloco[r][c] = true;
+            visitadoBloco[r + 1][c] = true;
+            _desenharJanelaDupla(
+              canvas,
+              Rect.fromLTWH(c * tamanhoCelula, r * tamanhoCelula, tamanhoCelula, tamanhoCelula * 2),
+            );
+          } else {
+            visitadoBloco[r][c] = true;
+            _desenharJanelaDupla(canvas, rect);
+          }
         }
       }
     }
@@ -296,6 +346,93 @@ class _ParedePainter extends CustomPainter {
     canvas.drawPath(reflexo, Paint()..color = const Color(0x66FFFFFF));
   }
 
+  void _desenharJanelaDupla(Canvas canvas, Rect rect) {
+    canvas.drawRect(rect, Paint()..color = const Color(0xFF2B3554));
+    final metadeW = rect.width / 2;
+    for (int i = 0; i < 2; i++) {
+      final painel = Rect.fromLTWH(
+        rect.left + i * metadeW + rect.width * 0.04,
+        rect.top + rect.height * 0.12,
+        metadeW - rect.width * 0.08,
+        rect.height * 0.76,
+      );
+      canvas.drawRect(painel, Paint()..color = const Color(0xFF9EC5F8));
+    }
+  }
+
+  void _desenharArCondicionado(Canvas canvas, Rect rect, {required double anguloSeta}) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+      Paint()..color = const Color(0xFFE5E7EB),
+    );
+
+    final areaSeta = Rect.fromLTWH(
+      rect.left + rect.width * 0.06,
+      rect.top + rect.height * 0.14,
+      rect.width * 0.34,
+      rect.height * 0.72,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(areaSeta, const Radius.circular(4)),
+      Paint()..color = const Color(0xFFD1D5DB),
+    );
+
+    final raioSeta = min(areaSeta.width, areaSeta.height) * 0.34;
+    canvas.save();
+    canvas.translate(areaSeta.center.dx, areaSeta.center.dy);
+    canvas.rotate(anguloSeta);
+    final setaPaint = Paint()
+      ..color = const Color(0xFF1E6F9F)
+      ..strokeWidth = max(2.2, raioSeta * 0.28)
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawLine(
+      Offset(-raioSeta * 0.75, 0),
+      Offset(raioSeta * 0.65, 0),
+      setaPaint,
+    );
+    final ponta = Path()
+      ..moveTo(raioSeta * 0.15, -raioSeta * 0.55)
+      ..lineTo(raioSeta * 0.75, 0)
+      ..lineTo(raioSeta * 0.15, raioSeta * 0.55);
+    canvas.drawPath(ponta, setaPaint);
+    canvas.restore();
+
+    final raio = min(rect.height * 0.38, rect.width * 0.24);
+    final centro = Offset(rect.left + rect.width * 0.68, rect.center.dy);
+    canvas.drawCircle(centro, raio, Paint()..color = const Color(0xFF4B5563));
+
+    final paPaint = Paint()..color = const Color(0xFF1E6F9F);
+    for (int i = 0; i < 4; i++) {
+      canvas.save();
+      canvas.translate(centro.dx, centro.dy);
+      canvas.rotate(i * (pi / 2));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(raio * 0.15, -raio * 0.22, raio * 0.72, raio * 0.44),
+          const Radius.circular(4),
+        ),
+        paPaint,
+      );
+      canvas.restore();
+    }
+    canvas.drawCircle(centro, raio * 0.24, Paint()..color = const Color(0xFFE5E7EB));
+  }
+
+  void _desenharPorta(Canvas canvas, Rect rect, {required bool isCinza}) {
+    final corpoCor = isCinza ? const Color(0xFF64748B) : const Color(0xFF8B4513);
+    final detalheCor = isCinza ? const Color(0xFF475569) : const Color(0xFF5C2C0C);
+    canvas.drawRect(rect, Paint()..color = corpoCor);
+    canvas.drawRect(rect.deflate(rect.width * 0.16), Paint()..color = detalheCor);
+    canvas.drawCircle(
+      Offset(rect.right - rect.width * 0.24, rect.center.dy),
+      max(2.5, rect.width * 0.07),
+      Paint()..color = const Color(0xFFEAB308),
+    );
+  }
+
   void _desenharJardineira(Canvas canvas, Rect rect) {
     _desenharMadeira(canvas, rect);
     final gramaAltura = rect.height * 0.28;
@@ -330,23 +467,6 @@ class _ParedePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ParedePainter oldDelegate) => true;
-}
-
-class _BonusFallbackPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width, size.height),
-      Paint()..color = const Color(0xFFE2E8F0),
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(0, size.height * 0.72, size.width, size.height * 0.12),
-      Paint()..color = const Color(0xFF334155),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _BonusFallbackPainter oldDelegate) => false;
 }
 
 class _PincelFallbackPainter extends CustomPainter {
