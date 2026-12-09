@@ -39,6 +39,11 @@ class _GameScreenState extends State<GameScreen> {
   int _indiceSeta = 0;
   FerramentaBonus _ferramenta = FerramentaBonus.nenhuma;
 
+  bool _mostrandoConclusao = false;
+  bool _mostrandoSeletorFases = false;
+  int _moedasGanhasUltimaFase = 15;
+  final Map<int, int> _estrelasPorFase = {};
+
   @override
   void initState() {
     super.initState();
@@ -46,10 +51,11 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _carregarFase(int numeroFase) {
-    final faseValida = ((numeroFase - 1) % 10) + 1;
-    final mapa = widget.blocoFases == 2
-        ? GeradorFase11a20.obterFase(faseValida, linhas: linhas, colunas: colunas)
-        : GeradorFase1a10.obterFase(faseValida, linhas: linhas, colunas: colunas);
+    final faseValida = ((numeroFase - 1) % 28) + 1;
+    final geradorNum = ((faseValida - 1) % 10) + 1;
+    final mapa = (widget.blocoFases == 2 || faseValida > 10)
+        ? GeradorFase11a20.obterFase(geradorNum, linhas: linhas, colunas: colunas)
+        : GeradorFase1a10.obterFase(geradorNum, linhas: linhas, colunas: colunas);
 
     final novaGrade = List.generate(
       linhas,
@@ -75,6 +81,8 @@ class _GameScreenState extends State<GameScreen> {
       pincelColuna = inicioC;
       _fezPrimeiroDeslize = false;
       _ferramenta = FerramentaBonus.nenhuma;
+      _mostrandoConclusao = false;
+      _mostrandoSeletorFases = false;
     });
   }
 
@@ -107,6 +115,8 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _deslizar(int dr, int dc) {
+    if (_mostrandoConclusao || _mostrandoSeletorFases) return;
+
     int r = pincelLinha;
     int c = pincelColuna;
     int dirDr = dr;
@@ -156,11 +166,14 @@ class _GameScreenState extends State<GameScreen> {
       pincelColuna = c;
     });
 
-    if (_contagemPintura().$1 >= _contagemPintura().$2) {
-      Future.delayed(const Duration(milliseconds: 350), () {
-        if (!mounted) return;
-        _moedas += 15;
-        _carregarFase(faseAtual + 1);
+    final (pintadas, pintaveis) = _contagemPintura();
+    if (pintadas >= pintaveis) {
+      const recompensa = 15;
+      _moedas += recompensa;
+      _moedasGanhasUltimaFase = recompensa;
+      _estrelasPorFase[faseAtual] = 3;
+      Future.delayed(const Duration(milliseconds: 250), () {
+        if (mounted) setState(() => _mostrandoConclusao = true);
       });
     }
   }
@@ -203,10 +216,8 @@ class _GameScreenState extends State<GameScreen> {
       return;
     }
 
-    final codigo = isAr ? direcoesSeta[_indiceSeta].codigo : 7;
     setState(() {
-      grade[r1][c1] = codigo;
-      grade[r2][c2] = codigo;
+      grade[r1][c1] = grade[r2][c2] = isAr ? direcoesSeta[_indiceSeta].codigo : 7;
       if (isAr) {
         _qtdAr--;
       } else {
@@ -216,21 +227,14 @@ class _GameScreenState extends State<GameScreen> {
     });
   }
 
-  void _aviso(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
+  void _aviso(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
   Future<void> _verVideo(bool isAr) async {
     _aviso('Exibindo vídeo recompensado...');
     await Future.delayed(const Duration(seconds: 2));
     if (!mounted) return;
-    setState(() {
-      if (isAr) {
-        _qtdAr++;
-      } else {
-        _qtdJanela2x++;
-      }
-    });
+    setState(() => isAr ? _qtdAr++ : _qtdJanela2x++);
     _aviso(isAr ? '+1 Ar-Condicionado liberado!' : '+1 Janela Dupla liberada!');
   }
 
@@ -250,153 +254,190 @@ class _GameScreenState extends State<GameScreen> {
     final corTinta = CenarioTema.porCapitulo(widget.capitulo).corTintaPadrao;
 
     return Scaffold(
-      body: CenarioWidget(
-        capitulo: widget.capitulo,
-        child: SafeArea(
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back, color: Color(0xFF222831)),
-                  ),
-                  Text(
-                    'Cap. ${widget.capitulo} • Fase $faseAtual',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF222831)),
-                  ),
-                  IconButton(
-                    onPressed: () => _carregarFase(faseAtual),
-                    icon: const Icon(Icons.refresh, color: Color(0xFF222831)),
-                  ),
-                ],
+      body: Stack(
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFF1D4ED8)],
               ),
-              const SizedBox(height: 4),
-              SizedBox(
-                width: 240,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: pct / 100,
-                    minHeight: 8,
-                    backgroundColor: Colors.white.withValues(alpha: 0.55),
-                    valueColor: AlwaysStoppedAnimation<Color>(corTinta),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Pintado: $pct%',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF222831)),
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final maxW = (constraints.maxWidth - 85) / colunas;
-                    final maxH = (constraints.maxHeight - 165) / linhas;
-                    final celula = (maxW < maxH ? maxW : maxH).clamp(32.0, 42.0);
-                    final larguraGrade = colunas * celula;
-                    final alturaGrade = linhas * celula;
-                    final topoGradeY = (constraints.maxHeight - (alturaGrade + celula * 0.72 + 26)) / 2 +
-                        (celula * 0.72 + 16);
+            ),
+            child: CenarioWidget(
+              capitulo: widget.capitulo,
+              child: SafeArea(
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.arrow_back, color: Colors.white, size: 28),
+                        ),
+                        Text(
+                          'Cap. ${widget.capitulo} • Fase $faseAtual',
+                          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
+                        IconButton(
+                          onPressed: () => _carregarFase(faseAtual),
+                          icon: const Icon(Icons.refresh, color: Colors.white, size: 28),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      width: 240,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: pct / 100,
+                          minHeight: 8,
+                          backgroundColor: Colors.white.withValues(alpha: 0.35),
+                          valueColor: AlwaysStoppedAnimation<Color>(corTinta),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Pintado: $pct%',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final maxW = (constraints.maxWidth - 85) / colunas;
+                          final maxH = (constraints.maxHeight - 165) / linhas;
+                          final celula = (maxW < maxH ? maxW : maxH).clamp(32.0, 42.0);
+                          final larguraGrade = colunas * celula;
+                          final alturaGrade = linhas * celula;
+                          final topoGradeY = (constraints.maxHeight - (alturaGrade + celula * 0.72 + 26)) / 2 +
+                              (celula * 0.72 + 16);
 
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapUp: (d) {
-                        if (_ferramenta == FerramentaBonus.nenhuma) return;
-                        final esqX = (constraints.maxWidth - larguraGrade) / 2;
-                        _colocarBonus(
-                          ((d.localPosition.dy - topoGradeY) / celula).floor(),
-                          ((d.localPosition.dx - esqX) / celula).floor(),
-                        );
-                      },
-                      onPanStart: (d) {
-                        if (_ferramenta != FerramentaBonus.nenhuma) return;
-                        _inicioToque = d.localPosition;
-                        _moveuNoToque = false;
-                      },
-                      onPanUpdate: (d) {
-                        if (_ferramenta != FerramentaBonus.nenhuma || _moveuNoToque || _inicioToque == null) return;
-                        final delta = d.localPosition - _inicioToque!;
-                        if (delta.distance < 18) return;
-                        _moveuNoToque = true;
-                        if (delta.dx.abs() > delta.dy.abs()) {
-                          _deslizar(0, delta.dx > 0 ? 1 : -1);
-                        } else {
-                          _deslizar(delta.dy > 0 ? 1 : -1, 0);
-                        }
-                      },
-                      onPanEnd: (_) {
-                        _inicioToque = null;
-                        _moveuNoToque = false;
-                      },
-                      child: Stack(
-                        children: [
-                          Center(
-                            child: Parede(
-                              linhas: linhas,
-                              colunas: colunas,
-                              grade: grade,
-                              pintado: pintado,
-                              pincelLinha: pincelLinha,
-                              pincelColuna: pincelColuna,
-                              corTinta: corTinta,
-                              capitulo: widget.capitulo,
-                              tamanhoCelula: celula,
-                            ),
-                          ),
-                          if (_ferramenta != FerramentaBonus.nenhuma)
-                            Positioned(
-                              left: (constraints.maxWidth - larguraGrade) / 2,
-                              top: topoGradeY,
-                              width: larguraGrade,
-                              height: alturaGrade,
-                              child: IgnorePointer(
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    border: Border.all(color: const Color(0xFF16A34A), width: 2),
+                          return GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTapUp: (d) {
+                              if (_ferramenta == FerramentaBonus.nenhuma) return;
+                              final esqX = (constraints.maxWidth - larguraGrade) / 2;
+                              _colocarBonus(
+                                ((d.localPosition.dy - topoGradeY) / celula).floor(),
+                                ((d.localPosition.dx - esqX) / celula).floor(),
+                              );
+                            },
+                            onPanStart: (d) {
+                              if (_ferramenta != FerramentaBonus.nenhuma) return;
+                              _inicioToque = d.localPosition;
+                              _moveuNoToque = false;
+                            },
+                            onPanUpdate: (d) {
+                              if (_ferramenta != FerramentaBonus.nenhuma ||
+                                  _moveuNoToque ||
+                                  _inicioToque == null) {
+                                return;
+                              }
+                              final delta = d.localPosition - _inicioToque!;
+                              if (delta.distance < 18) return;
+                              _moveuNoToque = true;
+                              if (delta.dx.abs() > delta.dy.abs()) {
+                                _deslizar(0, delta.dx > 0 ? 1 : -1);
+                              } else {
+                                _deslizar(delta.dy > 0 ? 1 : -1, 0);
+                              }
+                            },
+                            onPanEnd: (_) {
+                              _inicioToque = null;
+                              _moveuNoToque = false;
+                            },
+                            child: Stack(
+                              children: [
+                                Center(
+                                  child: Parede(
+                                    linhas: linhas,
+                                    colunas: colunas,
+                                    grade: grade,
+                                    pintado: pintado,
+                                    pincelLinha: pincelLinha,
+                                    pincelColuna: pincelColuna,
+                                    corTinta: corTinta,
+                                    capitulo: widget.capitulo,
+                                    tamanhoCelula: celula,
                                   ),
                                 ),
-                              ),
+                                if (_ferramenta != FerramentaBonus.nenhuma)
+                                  Positioned(
+                                    left: (constraints.maxWidth - larguraGrade) / 2,
+                                    top: topoGradeY,
+                                    width: larguraGrade,
+                                    height: alturaGrade,
+                                    child: IgnorePointer(
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          border: Border.all(color: const Color(0xFF16A34A), width: 2),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                        ],
+                          );
+                        },
                       ),
-                    );
-                  },
+                    ),
+                    MenuFase(
+                      moedas: _moedas,
+                      qtdAr: _qtdAr,
+                      qtdJanela2x: _qtdJanela2x,
+                      horizontal: _horizontal,
+                      indiceSeta: _indiceSeta,
+                      ferramenta: _ferramenta,
+                      onAlternarOrientacao: () => setState(() => _horizontal = !_horizontal),
+                      onAlternarSeta: () =>
+                          setState(() => _indiceSeta = (_indiceSeta + 1) % direcoesSeta.length),
+                      onSelecionarAr: () => _alternarFerramenta(FerramentaBonus.ar, _qtdAr, true),
+                      onSelecionarJanela2x: () =>
+                          _alternarFerramenta(FerramentaBonus.janela2x, _qtdJanela2x, false),
+                      onAbrirFases: () => setState(() => _mostrandoSeletorFases = true),
+                      onAbrirLoja: () => abrirLojaMenuFase(
+                        context: context,
+                        moedas: _moedas,
+                        qtdAr: _qtdAr,
+                        qtdJanela2x: _qtdJanela2x,
+                        onAtualizarEstado: (novoSaldo, novoAr, novaJanela) => setState(() {
+                          _moedas = novoSaldo;
+                          _qtdAr = novoAr;
+                          _qtdJanela2x = novaJanela;
+                        }),
+                        onVerVideo: _verVideo,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              MenuFase(
-                moedas: _moedas,
-                qtdAr: _qtdAr,
-                qtdJanela2x: _qtdJanela2x,
-                horizontal: _horizontal,
-                indiceSeta: _indiceSeta,
-                ferramenta: _ferramenta,
-                onAlternarOrientacao: () => setState(() => _horizontal = !_horizontal),
-                onAlternarSeta: () => setState(
-                  () => _indiceSeta = (_indiceSeta + 1) % direcoesSeta.length,
-                ),
-                onSelecionarAr: () => _alternarFerramenta(FerramentaBonus.ar, _qtdAr, true),
-                onSelecionarJanela2x: () => _alternarFerramenta(FerramentaBonus.janela2x, _qtdJanela2x, false),
-                onAbrirLoja: () => abrirLojaMenuFase(
-                  context: context,
-                  moedas: _moedas,
-                  qtdAr: _qtdAr,
-                  qtdJanela2x: _qtdJanela2x,
-                  onAtualizarEstado: (novoSaldo, novoAr, novaJanela) {
-                    setState(() {
-                      _moedas = novoSaldo;
-                      _qtdAr = novoAr;
-                      _qtdJanela2x = novaJanela;
-                    });
-                  },
-                  onVerVideo: _verVideo,
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          if (_mostrandoConclusao)
+            Positioned.fill(
+              child: TelaConclusaoFase(
+                faseConcluida: faseAtual,
+                estrelas: _estrelasPorFase[faseAtual] ?? 3,
+                moedasGanhas: _moedasGanhasUltimaFase,
+                moedasTotais: _moedas,
+                onProximaFase: () => _carregarFase(faseAtual + 1),
+                onRepetir: () => _carregarFase(faseAtual),
+                onVoltarInicio: () => Navigator.pop(context),
+              ),
+            ),
+          if (_mostrandoSeletorFases)
+            Positioned.fill(
+              child: TelaSelecaoFases(
+                faseAtual: faseAtual,
+                estrelasPorFase: _estrelasPorFase,
+                onSelecionarFase: _carregarFase,
+                onFechar: () => setState(() => _mostrandoSeletorFases = false),
+              ),
+            ),
+        ],
       ),
     );
   }
