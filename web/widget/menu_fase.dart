@@ -5,14 +5,17 @@ enum FerramentaBonus { nenhuma, ar, janela2x }
 class DirecaoSeta {
   final int dr, dc, codigo;
   final String rotulo;
-  const DirecaoSeta({required this.dr, required this.dc, required this.codigo, required this.rotulo});
+  const DirecaoSeta({
+    required this.dr,
+    required this.dc,
+    required this.codigo,
+    required this.rotulo,
+  });
 }
 
 const List<DirecaoSeta> direcoesSeta = [
-  DirecaoSeta(dr: 0, dc: 1, codigo: 50, rotulo: 'Direita'),
   DirecaoSeta(dr: 0, dc: -1, codigo: 51, rotulo: 'Esquerda'),
-  DirecaoSeta(dr: 1, dc: 0, codigo: 52, rotulo: 'Baixo'),
-  DirecaoSeta(dr: -1, dc: 0, codigo: 53, rotulo: 'Cima'),
+  DirecaoSeta(dr: 0, dc: 1, codigo: 50, rotulo: 'Direita'),
 ];
 
 Widget _estrelas(int n, {double tam = 48, double gap = 6}) => Row(
@@ -52,7 +55,8 @@ class _JanelaPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final full = Offset.zero & size;
-    canvas.drawRRect(RRect.fromRectAndRadius(full, const Radius.circular(4)),
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(full, const Radius.circular(4)),
         Paint()..color = const Color(0xFF2B3554));
     final vidro = full.deflate(size.width * 0.15);
     canvas.drawRect(vidro, Paint()..color = const Color(0xFF9EC5F8));
@@ -67,6 +71,59 @@ class _JanelaPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _ArComSetaPainter extends CustomPainter {
+  final bool paraDireita;
+  final Color cor;
+
+  const _ArComSetaPainter({required this.paraDireita, required this.cor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final corpo = RRect.fromRectAndRadius(
+      Rect.fromLTWH(2, size.height * 0.2, size.width - 4, size.height * 0.6),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(corpo, Paint()..color = Colors.white);
+    canvas.drawRRect(
+      corpo,
+      Paint()
+        ..color = cor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
+
+    final raioFan = size.height * 0.2;
+    final centroFan = Offset(size.width * 0.72, size.height * 0.5);
+    canvas.drawCircle(centroFan, raioFan, Paint()..color = const Color(0xFF334155));
+    canvas.drawCircle(centroFan, raioFan * 0.35, Paint()..color = const Color(0xFFCBD5E1));
+
+    final setaCentroY = size.height * 0.5;
+    final inicioX = paraDireita ? size.width * 0.16 : size.width * 0.44;
+    final fimX = paraDireita ? size.width * 0.44 : size.width * 0.16;
+    final paintSeta = Paint()
+      ..color = const Color(0xFF0369A1)
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawLine(Offset(inicioX, setaCentroY), Offset(fimX, setaCentroY), paintSeta);
+    final pontaDir = paraDireita ? -6.0 : 6.0;
+    canvas.drawLine(
+      Offset(fimX, setaCentroY),
+      Offset(fimX + pontaDir, setaCentroY - 5),
+      paintSeta,
+    );
+    canvas.drawLine(
+      Offset(fimX, setaCentroY),
+      Offset(fimX + pontaDir, setaCentroY + 5),
+      paintSeta,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ArComSetaPainter oldDelegate) =>
+      oldDelegate.paraDireita != paraDireita || oldDelegate.cor != cor;
 }
 
 class MenuFase extends StatelessWidget {
@@ -93,6 +150,9 @@ class MenuFase extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final setaAtual = direcoesSeta[indiceSeta % direcoesSeta.length];
+    final paraDireita = setaAtual.dr == 0 && setaAtual.dc == 1;
+
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
@@ -117,7 +177,7 @@ class MenuFase extends StatelessWidget {
                 if (ferramenta == FerramentaBonus.ar)
                   TextButton(
                     onPressed: onAlternarSeta,
-                    child: Text('Seta: ${direcoesSeta[indiceSeta].rotulo}',
+                    child: Text('Seta: ${setaAtual.rotulo}',
                         style: const TextStyle(color: Color(0xFF0369A1), fontSize: 13, fontWeight: FontWeight.bold)),
                   ),
               ],
@@ -125,8 +185,18 @@ class MenuFase extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _item('Ar ($qtdAr)', ferramenta == FerramentaBonus.ar, onSelecionarAr,
-                  img: 'icons/bonus-object.png', icone: Icons.ac_unit),
+              _item(
+                'Ar ($qtdAr)',
+                ferramenta == FerramentaBonus.ar,
+                onSelecionarAr,
+                custom: CustomPaint(
+                  size: const Size(38, 32),
+                  painter: _ArComSetaPainter(
+                    paraDireita: paraDireita,
+                    cor: ferramenta == FerramentaBonus.ar ? const Color(0xFF0369A1) : const Color(0xFF1F2937),
+                  ),
+                ),
+              ),
               _item('Janela ($qtdJanela2x)', ferramenta == FerramentaBonus.janela2x, onSelecionarJanela2x,
                   custom: CustomPaint(size: const Size(32, 32), painter: _JanelaPainter())),
               _item('Fases', false, onAbrirFases, icone: Icons.grid_view_rounded),
