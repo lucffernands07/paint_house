@@ -1,6 +1,7 @@
 import '../capitulos/fase11a20.dart';
 import '../capitulos/fase1a10.dart';
 import '../widget/menu_fase.dart';
+import 'bonus_regras.dart';
 
 class ResultadoDeslize {
   final int linha, coluna;
