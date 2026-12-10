@@ -432,15 +432,47 @@ Future<void> abrirLojaMenuFase({
 
   Widget iconeItem(String tipo) {
     if (tipo == 'pincel') {
-      return const Icon(Icons.brush_rounded, color: Color(0xFF38BDF8), size: 26);
+      return const Icon(Icons.brush_rounded, color: Color(0xFF0369A1), size: 24);
     }
-    return const Icon(Icons.yard_rounded, color: Color(0xFF4ADE80), size: 26);
+    return const Icon(Icons.yard_rounded, color: Color(0xFF15803D), size: 24);
+  }
+
+  Widget botao3d({
+    required String rotulo,
+    required Color fundo,
+    required Color sombra,
+    required Color texto,
+    required VoidCallback? onTap,
+  }) {
+    final ativo = onTap != null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(11),
+        boxShadow: ativo ? [BoxShadow(color: sombra, offset: const Offset(0, 3))] : null,
+      ),
+      child: SizedBox(
+        height: 38,
+        child: ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: ativo ? fundo : const Color(0xFFE5E7EB),
+            foregroundColor: ativo ? texto : const Color(0xFF9CA3AF),
+            disabledBackgroundColor: const Color(0xFFE5E7EB),
+            disabledForegroundColor: const Color(0xFF9CA3AF),
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+          ),
+          onPressed: onTap,
+          child: Text(rotulo, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+        ),
+      ),
+    );
   }
 
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: const Color(0xFF374151),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+    backgroundColor: const Color(0xFFFAF6F0),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     builder: (ctx) {
       return StatefulBuilder(
         builder: (ctx, setModal) {
@@ -456,39 +488,45 @@ Future<void> abrirLojaMenuFase({
             final tem = adquiridos.contains(item.id);
             final pode = !tem && LojaRegras.podeComprar(saldo, item.precoMoedas);
             return DecoratedBox(
-              decoration: BoxDecoration(color: const Color(0xFF4B5563), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE5E7EB), width: 1.5),
+                boxShadow: const [BoxShadow(color: Color(0xFFD1D5DB), offset: Offset(0, 3))],
+              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 child: Row(children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    alignment: Alignment.center,
+                  DecoratedBox(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF374151),
+                      color: const Color(0xFFFAF6F0),
                       borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFE5E7EB)),
                     ),
-                    child: iconeItem(item.tipo),
+                    child: SizedBox(width: 42, height: 42, child: Center(child: iconeItem(item.tipo))),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       item.titulo,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+                      style: const TextStyle(color: Color(0xFF3F2E26), fontWeight: FontWeight.w800, fontSize: 14),
                     ),
                   ),
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     Text(
                       '${item.precoMoedas}',
-                      style: const TextStyle(color: Color(0xFFFBBF24), fontWeight: FontWeight.w800, fontSize: 14),
+                      style: const TextStyle(color: Color(0xFFB45309), fontWeight: FontWeight.w900, fontSize: 14),
                     ),
                     const SizedBox(width: 5),
                     CustomPaint(size: const Size(18, 18), painter: const _MoedaFlutterPainter(tamanho: 18)),
                   ]),
                   const SizedBox(width: 10),
-                  ElevatedButton(
-                    onPressed: pode ? () => comprarItem(item) : null,
-                    child: Text(tem ? LojaRegras.rotuloAdquirido : LojaRegras.rotuloComprar),
+                  botao3d(
+                    rotulo: tem ? LojaRegras.rotuloAdquirido : LojaRegras.rotuloComprar,
+                    fundo: tem ? const Color(0xFF22C55E) : const Color(0xFFF59E0B),
+                    sombra: tem ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                    texto: Colors.white,
+                    onTap: pode ? () => comprarItem(item) : null,
                   ),
                 ]),
               ),
@@ -496,35 +534,47 @@ Future<void> abrirLojaMenuFase({
           }
 
           return Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 const Text(
                   LojaRegras.tituloLoja,
-                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: Color(0xFF4A2E2B), fontSize: 18, fontWeight: FontWeight.w900),
                 ),
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(
-                    '${LojaRegras.rotuloMoedas}: $saldo',
-                    style: const TextStyle(color: Color(0xFFFBBF24), fontWeight: FontWeight.bold),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                    boxShadow: const [BoxShadow(color: Color(0xFFD1D5DB), offset: Offset(0, 2))],
                   ),
-                  const SizedBox(width: 6),
-                  CustomPaint(size: const Size(18, 18), painter: const _MoedaFlutterPainter(tamanho: 18)),
-                ]),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(
+                        '${LojaRegras.rotuloMoedas}: $saldo',
+                        style: const TextStyle(color: Color(0xFF3F2E26), fontWeight: FontWeight.w900, fontSize: 13),
+                      ),
+                      const SizedBox(width: 6),
+                      CustomPaint(size: const Size(18, 18), painter: const _MoedaFlutterPainter(tamanho: 18)),
+                    ]),
+                  ),
+                ),
               ]),
               const SizedBox(height: 12),
               ...LojaRegras.itensMoedaJogo.map((item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: 10),
                     child: cardMoeda(item),
                   )),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1E3A5F),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
+                  color: const Color(0xFFEF4444),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFB91C1C), width: 1.5),
+                  boxShadow: const [BoxShadow(color: Color(0xFFB91C1C), offset: Offset(0, 4))],
                 ),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   onTap: () {
                     Navigator.pop(ctx);
                     onAbrirLojaGoogle?.call();
@@ -532,23 +582,23 @@ Future<void> abrirLojaMenuFase({
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     child: Row(children: [
-                      const Icon(Icons.diamond_rounded, color: Color(0xFF38BDF8), size: 28),
+                      const Icon(Icons.diamond_rounded, color: Colors.white, size: 28),
                       const SizedBox(width: 10),
                       const Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(
                             LojaRegras.tituloPackPremium,
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14),
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
                           ),
                           SizedBox(height: 2),
                           Text(
                             LojaRegras.subtituloPackPremium,
-                            style: TextStyle(color: Color(0xFFBAE6FD), fontSize: 11),
+                            style: TextStyle(color: Color(0xFFFFEDD5), fontSize: 11, fontWeight: FontWeight.w600),
                           ),
                         ]),
                       ),
                       const SizedBox(width: 8),
-                      const Icon(Icons.open_in_new_rounded, color: Color(0xFF7DD3FC), size: 20),
+                      const Icon(Icons.open_in_new_rounded, color: Colors.white, size: 20),
                     ]),
                   ),
                 ),
@@ -560,4 +610,3 @@ Future<void> abrirLojaMenuFase({
     },
   );
 }
-
