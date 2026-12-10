@@ -51,11 +51,31 @@ class _HomeScreenState extends State<HomeScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Chip(
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFFE5E7EB)),
-                    avatar: const Icon(Icons.monetization_on_rounded, color: Color(0xFFF59E0B), size: 18),
-                    label: Text('$moedas', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF3F2E26))),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                      boxShadow: const [BoxShadow(color: Color(0x14000000), offset: Offset(0, 2))],
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.monetization_on_rounded, color: Color(0xFFF59E0B), size: 20),
+                          const SizedBox(width: 6),
+                          Text(
+                            '$moedas',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                              color: Color(0xFF3F2E26),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                   IconButton(
                     onPressed: () => Navigator.push(
@@ -67,23 +87,30 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const Spacer(),
-              const Center(
-                child: CircleAvatar(
-                  radius: 38,
-                  backgroundColor: Color(0xFFF59E0B),
-                  child: Icon(Icons.format_paint_rounded, color: Colors.white, size: 36),
+              Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF59E0B),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: const [BoxShadow(color: Color(0xFFB45309), offset: Offset(0, 5))],
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Icon(Icons.format_paint_rounded, color: Colors.white, size: 42),
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               const Text(
                 'PAINT HOUSE',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Color(0xFF4A2E2B)),
               ),
+              const SizedBox(height: 6),
               const Text(
                 'Deslize e cubra toda a parede',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: Color(0xFF78685E)),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF78685E)),
               ),
               const Spacer(),
               Row(
@@ -92,32 +119,47 @@ class _HomeScreenState extends State<HomeScreen> {
                   return Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(right: c.n == 1 ? 6 : 0, left: c.n == 2 ? 6 : 0),
-                      child: ChoiceChip(
-                        showCheckmark: false,
-                        selected: on,
-                        selectedColor: const Color(0xFFF59E0B),
-                        backgroundColor: Colors.white,
-                        side: BorderSide(color: on ? const Color(0xFFB45309) : const Color(0xFFE5E7EB)),
-                        onSelected: (_) => setState(() => capSel = c.n),
-                        label: SizedBox(
-                          width: double.infinity,
-                          child: Column(
-                            children: [
-                              Text(
-                                c.nome,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  color: on ? Colors.white : const Color(0xFF3F2E26),
-                                ),
-                              ),
-                              Text(
-                                'Fases ${c.ini}–${c.fim}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: on ? Colors.white : const Color(0xFF78685E),
-                                ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => setState(() => capSel = c.n),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: on ? const Color(0xFFF59E0B) : Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: on ? const Color(0xFFB45309) : const Color(0xFFE5E7EB),
+                              width: 1.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: on ? const Color(0xFFB45309) : const Color(0xFFD1D5DB),
+                                offset: const Offset(0, 4),
                               ),
                             ],
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+                            child: Column(
+                              children: [
+                                Text(
+                                  c.nome,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
+                                    color: on ? Colors.white : const Color(0xFF3F2E26),
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Fases ${c.ini}–${c.fim}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: on ? Colors.white : const Color(0xFF78685E),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -125,17 +167,27 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 20),
-              SizedBox(
-                height: 52,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFEF4444),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              const SizedBox(height: 22),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: const [BoxShadow(color: Color(0xFFB91C1C), offset: Offset(0, 4))],
+                ),
+                child: SizedBox(
+                  height: 54,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEF4444),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: _jogar,
+                    child: const Text(
+                      'JOGAR',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+                    ),
                   ),
-                  onPressed: _jogar,
-                  child: const Text('JOGAR', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                 ),
               ),
             ],
