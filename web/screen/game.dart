@@ -8,6 +8,8 @@ import '../services/save_local.dart';
 import '../widget/cenario.dart';
 import '../widget/menu_fase.dart';
 import '../widget/parede.dart';
+import '../services/regras_lojas.dart';
+
 
 class GameScreen extends StatefulWidget {
   final int capitulo, blocoFases;
