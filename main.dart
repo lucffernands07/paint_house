@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'screen/menu.dart';
+import 'screen/home.dart';
 
 void main() {
   runApp(const PaintHouseWebApp());
@@ -14,7 +14,7 @@ class PaintHouseWebApp extends StatelessWidget {
       title: 'Paint House',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(useMaterial3: true),
-      home: const VerticalGameFrame(child: MenuScreen()),
+      home: const VerticalGameFrame(child: HomeScreen()),
     );
   }
 }
