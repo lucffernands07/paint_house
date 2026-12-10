@@ -1,0 +1,56 @@
+import '../widget/menu_fase.dart';
+
+class BonusRegras {
+  static Set<(int, int)> ocupadas(FerramentaBonus f, int r1, int c1) =>
+      f == FerramentaBonus.ar ? {(r1, c1), (r1, c1 + 1)} : {(r1, c1)};
+
+  static String? validar({
+    required FerramentaBonus ferramenta,
+    required int r1,
+    required int c1,
+    required int linhas,
+    required int colunas,
+    required int qtdDisponivel,
+    required List<List<int>> grade,
+    required int pincelLinha,
+    required int pincelColuna,
+    required Set<(int, int)> bonusGrade,
+  }) {
+    final isAr = ferramenta == FerramentaBonus.ar;
+    final c2 = isAr ? c1 + 1 : c1;
+    if (qtdDisponivel <= 0 || r1 < 0 || c1 < 0 || r1 >= linhas || c2 >= colunas) {
+      return 'Sem espaço livre nessa posição.';
+    }
+    final ocp = ocupadas(ferramenta, r1, c1);
+    for (final (r, c) in ocp) {
+      if (grade[r][c] != 0 || (r == pincelLinha && c == pincelColuna)) {
+        return 'Escolha células livres sem o pincel.';
+      }
+    }
+    for (final (r, c) in ocp) {
+      for (final (dr, dc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
+        final nr = r + dr, nc = c + dc;
+        if (!ocp.contains((nr, nc)) &&
+            !bonusGrade.contains((nr, nc)) &&
+            nr >= 0 &&
+            nr < linhas &&
+            nc >= 0 &&
+            nc < colunas &&
+            grade[nr][nc] != 0) {
+          return 'Só pode encostar em outro bônus.';
+        }
+      }
+    }
+    return null;
+  }
+
+  static List<List<int>> aplicarNaGrade({
+    required List<List<int>> grade,
+    required Set<(int, int)> celulas,
+    required int codigo,
+  }) =>
+      [
+        for (int r = 0; r < grade.length; r++)
+          [for (int c = 0; c < grade[r].length; c++) celulas.contains((r, c)) ? codigo : grade[r][c]],
+      ];
+}
