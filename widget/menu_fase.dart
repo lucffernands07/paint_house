@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/loja_regras.dart';
 
 enum FerramentaBonus { nenhuma, ar, janela2x }
 
@@ -28,6 +29,37 @@ Widget _estrelas(int n, {double tam = 48, double gap = 6}) => Row(
       ),
     );
 
+class _MoedaFlutterPainter extends CustomPainter {
+  final double tamanho;
+  const _MoedaFlutterPainter({this.tamanho = 18});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centro = Offset(size.width / 2, size.height / 2);
+    final raio = (size.width < size.height ? size.width : size.height) / 2 - 1;
+    canvas.drawCircle(centro, raio, Paint()..color = const Color(0xFFF59E0B));
+    canvas.drawCircle(
+      centro,
+      raio,
+      Paint()
+        ..color = const Color(0xFFFEF08A)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
+    canvas.drawCircle(
+      centro,
+      raio * 0.65,
+      Paint()
+        ..color = const Color(0xFFB45309)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _MoedaFlutterPainter oldDelegate) => oldDelegate.tamanho != tamanho;
+}
+
 Widget _moedaBadge(int valor, {String prefixo = ''}) => DecoratedBox(
       decoration: BoxDecoration(
           color: Colors.white,
@@ -36,7 +68,7 @@ Widget _moedaBadge(int valor, {String prefixo = ''}) => DecoratedBox(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.monetization_on, color: Color(0xFFF59E0B), size: 20),
+          CustomPaint(size: const Size(20, 20), painter: const _MoedaFlutterPainter(tamanho: 20)),
           const SizedBox(width: 6),
           Text('$prefixo$valor',
               style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF3F2E26))),
@@ -160,7 +192,7 @@ class MenuFase extends StatelessWidget {
               _botao('Janela ($qtdJanela2x)', ferramenta == FerramentaBonus.janela2x, onSelecionarJanela2x,
                   custom: icJan),
               _botao('Fases', false, onAbrirFases, icone: Icons.grid_view_rounded),
-              _botao('Loja ($moedas)', false, onAbrirLoja, icone: Icons.storefront),
+              _botao('${LojaRegras.tituloLoja} ($moedas)', false, onAbrirLoja, icone: Icons.storefront),
             ]),
           ]),
         ),
@@ -393,62 +425,139 @@ Future<void> abrirLojaMenuFase({
   required int qtdJanela2x,
   required void Function(int novoSaldo, int novoAr, int novaJanela) onAtualizarEstado,
   required Future<void> Function(bool isAr) onVerVideo,
+  VoidCallback? onAbrirLojaGoogle,
 }) {
-  int saldo = moedas, ar = qtdAr, jan = qtdJanela2x;
+  int saldo = moedas;
+  final adquiridos = <String>{};
+
+  Widget iconeItem(String tipo) {
+    if (tipo == 'pincel') {
+      return const Icon(Icons.brush_rounded, color: Color(0xFF38BDF8), size: 26);
+    }
+    return const Icon(Icons.yard_rounded, color: Color(0xFF4ADE80), size: 26);
+  }
+
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: const Color(0xFF374151),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setModal) {
-        void comprar(int preco, VoidCallback fn) {
-          if (saldo < preco) return;
-          saldo -= preco;
-          fn();
-          onAtualizarEstado(saldo, ar, jan);
-          setModal(() {});
-        }
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (ctx, setModal) {
+          void comprarItem(ItemLojaJogo item) {
+            if (adquiridos.contains(item.id) || !LojaRegras.podeComprar(saldo, item.precoMoedas)) return;
+            saldo = LojaRegras.debitarMoedas(saldo, item.precoMoedas);
+            adquiridos.add(item.id);
+            onAtualizarEstado(saldo, qtdAr, qtdJanela2x);
+            setModal(() {});
+          }
 
-        Widget card(String tit, int qtd, int preco, VoidCallback onComprar, Future<void> Function() onVideo) =>
-            DecoratedBox(
+          Widget cardMoeda(ItemLojaJogo item) {
+            final tem = adquiridos.contains(item.id);
+            final pode = !tem && LojaRegras.podeComprar(saldo, item.precoMoedas);
+            return DecoratedBox(
               decoration: BoxDecoration(color: const Color(0xFF4B5563), borderRadius: BorderRadius.circular(12)),
               child: Padding(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(tit, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                      Text('Disponível: $qtd', style: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 12)),
-                    ]),
+                  Container(
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF374151),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: iconeItem(item.tipo),
                   ),
-                  ElevatedButton(onPressed: saldo >= preco ? onComprar : null, child: Text('$preco m')),
-                  const SizedBox(width: 6),
-                  FilledButton.tonal(
-                    onPressed: () async {
-                      Navigator.pop(ctx);
-                      await onVideo();
-                    },
-                    child: const Text('Vídeo +1'),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      item.titulo,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+                    ),
+                  ),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(
+                      '${item.precoMoedas}',
+                      style: const TextStyle(color: Color(0xFFFBBF24), fontWeight: FontWeight.w800, fontSize: 14),
+                    ),
+                    const SizedBox(width: 5),
+                    CustomPaint(size: const Size(18, 18), painter: const _MoedaFlutterPainter(tamanho: 18)),
+                  ]),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: pode ? () => comprarItem(item) : null,
+                    child: Text(tem ? LojaRegras.rotuloAdquirido : LojaRegras.rotuloComprar),
                   ),
                 ]),
               ),
             );
+          }
 
-        return Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              const Text('Loja de Objetos',
-                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              Text('Moedas: $saldo', style: const TextStyle(color: Color(0xFFFBBF24), fontWeight: FontWeight.bold)),
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                const Text(
+                  LojaRegras.tituloLoja,
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(
+                    '${LojaRegras.rotuloMoedas}: $saldo',
+                    style: const TextStyle(color: Color(0xFFFBBF24), fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(width: 6),
+                  CustomPaint(size: const Size(18, 18), painter: const _MoedaFlutterPainter(tamanho: 18)),
+                ]),
+              ]),
+              const SizedBox(height: 12),
+              ...LojaRegras.itensMoedaJogo.map((item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: cardMoeda(item),
+                  )),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E3A5F),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    onAbrirLojaGoogle?.call();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    child: Row(children: [
+                      const Icon(Icons.diamond_rounded, color: Color(0xFF38BDF8), size: 28),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(
+                            LojaRegras.tituloPackPremium,
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            LojaRegras.subtituloPackPremium,
+                            style: TextStyle(color: Color(0xFFBAE6FD), fontSize: 11),
+                          ),
+                        ]),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.open_in_new_rounded, color: Color(0xFF7DD3FC), size: 20),
+                    ]),
+                  ),
+                ),
+              ),
             ]),
-            const SizedBox(height: 12),
-            card('Ar-Condicionado (2 blocos)', ar, 25, () => comprar(25, () => ar++), () => onVerVideo(true)),
-            const SizedBox(height: 8),
-            card('Janela Dupla (2 blocos)', jan, 20, () => comprar(20, () => jan++), () => onVerVideo(false)),
-          ]),
-        );
-      },
-    ),
+          );
+        },
+      );
+    },
   );
 }
+
