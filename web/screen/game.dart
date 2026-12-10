@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../capitulos/fase11a20.dart';
 import '../capitulos/fase1a10.dart';
+import '../services/avisos.dart';
 import '../services/bonus_regras.dart';
 import '../services/save_local.dart';
 import '../widget/cenario.dart';
@@ -47,7 +48,7 @@ class _GameScreenState extends State<GameScreen> {
 
   void _salvar() => SaveLocal.salvar(maiorFase: _maiorFase, moedas: _moedas, estrelas: _estrelas, bonusUsado: _usados);
   bool _bloq(int r, int c) => r < 0 || r >= linhas || c < 0 || c >= colunas || grade[r][c] != 0;
-  void _aviso(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  void _aviso(String msg) => Avisos.mostrar(context, msg);
 
   String? _erroNoAlvo(FerramentaBonus f, int r1, int c1) => BonusRegras.validar(
         ferramenta: f,
@@ -249,11 +250,11 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Future<void> _verVideo(bool isAr) async {
-    _aviso('Exibindo vídeo recompensado...');
+    _aviso(Avisos.exibindoVideo);
     await Future.delayed(const Duration(seconds: 2));
     if (!mounted) return;
     setState(() => isAr ? _qtdAr++ : _qtdJanela++);
-    _aviso(isAr ? '+1 Ar-Condicionado liberado!' : '+1 Janela liberada!');
+    _aviso(isAr ? Avisos.arLiberado : Avisos.janelaLiberada);
   }
 
   void _alternar(FerramentaBonus alvo, int qtd, bool isAr) {
