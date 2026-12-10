@@ -25,7 +25,7 @@ class _GameScreenState extends State<GameScreen> {
   late List<List<bool>> pintado;
   bool _primeiroDeslize = false, _horizontal = true, _moveu = false, _fimFase = false, _seletor = false;
   Offset? _inicioToque;
-  FerramentaBonus _ferramenta = FerramentaBonus.nenhuma, _arrastando = FerramentaBonus.nenhuma;
+  FerramentaBonus _ferramenta = FerramentaBonus.nenhuma;
   (int, int)? _alvo;
   final Map<int, int> _estrelas = {};
   final Set<String> _usados = {}, _bonusGrade = {};
@@ -45,13 +45,8 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _salvar() => SaveLocal.salvar(maiorFase: _maiorFase, moedas: _moedas, estrelas: _estrelas, bonusUsado: _usados);
-  FerramentaBonus get _ativo => _arrastando != FerramentaBonus.nenhuma ? _arrastando : _ferramenta;
   bool _bloq(int r, int c) => r < 0 || r >= linhas || c < 0 || c >= colunas || grade[r][c] != 0;
   void _aviso(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  void _limparArrasto() => setState(() {
-        _arrastando = FerramentaBonus.nenhuma;
-        _alvo = null;
-      });
 
   String? _erroNoAlvo(FerramentaBonus f, int r1, int c1) => BonusRegras.validar(
         ferramenta: f,
@@ -118,7 +113,6 @@ class _GameScreenState extends State<GameScreen> {
       pincelColuna = ic;
       _primeiroDeslize = false;
       _ferramenta = FerramentaBonus.nenhuma;
-      _arrastando = FerramentaBonus.nenhuma;
       _alvo = null;
       _fimFase = false;
       _seletor = false;
@@ -224,22 +218,21 @@ class _GameScreenState extends State<GameScreen> {
     return (p, t == 0 ? 1 : t);
   }
 
-  void _colocarBonus(int r1, int c1, {FerramentaBonus? f}) {
-    final tool = f ?? _ativo;
-    if (tool == FerramentaBonus.nenhuma) return;
-    final erro = _erroNoAlvo(tool, r1, c1);
+  void _colocarBonus(int r1, int c1) {
+    if (_ferramenta == FerramentaBonus.nenhuma) return;
+    final erro = _erroNoAlvo(_ferramenta, r1, c1);
     if (erro != null) {
-      _limparArrasto();
+      setState(() => _alvo = null);
       _aviso(erro);
       return;
     }
-    final isAr = tool == FerramentaBonus.ar, ocp = BonusRegras.ocupadas(tool, r1, c1);
+    final isAr = _ferramenta == FerramentaBonus.ar;
     final cod = isAr ? direcoesSeta[_indiceSeta % direcoesSeta.length].codigo : 2;
+    final res = BonusRegras.aplicarBonus(ferramenta: _ferramenta, r1: r1, c1: c1, codigo: cod, grade: grade);
     setState(() {
-      grade = BonusRegras.aplicarNaGrade(grade: grade, celulas: ocp, codigo: cod);
-      _bonusGrade.addAll(ocp);
+      grade = res.grade;
+      _bonusGrade.addAll(res.celulas);
       _ferramenta = FerramentaBonus.nenhuma;
-      _arrastando = FerramentaBonus.nenhuma;
       _alvo = null;
       if (isAr) {
         _qtdAr--;
@@ -262,8 +255,10 @@ class _GameScreenState extends State<GameScreen> {
 
   void _alternar(FerramentaBonus alvo, int qtd, bool isAr) {
     if (_ferramenta == alvo) {
-      _limparArrasto();
-      setState(() => _ferramenta = FerramentaBonus.nenhuma);
+      setState(() {
+        _ferramenta = FerramentaBonus.nenhuma;
+        _alvo = null;
+      });
     } else if (qtd > 0) {
       setState(() => _ferramenta = alvo);
     } else {
@@ -271,10 +266,8 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  void _atualizarAlvo(FerramentaBonus tipo, (int, int) cel) => setState(() {
-        _arrastando = tipo;
-        _alvo = (cel.$1 >= 0 && cel.$1 < linhas && cel.$2 >= 0 && cel.$2 < colunas) ? cel : null;
-      });
+  void _atualizarAlvo((int, int) cel) => setState(
+      () => _alvo = (cel.$1 >= 0 && cel.$1 < linhas && cel.$2 >= 0 && cel.$2 < colunas) ? cel : null);
 
   Widget _arvore() => const SizedBox(
         width: 56,
@@ -282,20 +275,16 @@ class _GameScreenState extends State<GameScreen> {
         child: Stack(alignment: Alignment.bottomCenter, children: [
           Positioned(bottom: 0, child: ColoredBox(color: Color(0xFF8B5A2B), child: SizedBox(width: 10, height: 28))),
           Positioned(
-            bottom: 22,
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: Color(0xFF4CAF50), borderRadius: BorderRadius.all(Radius.circular(28))),
-              child: SizedBox(width: 56, height: 54),
-            ),
-          ),
+              bottom: 22,
+              child: DecoratedBox(
+                  decoration: BoxDecoration(color: Color(0xFF4CAF50), borderRadius: BorderRadius.all(Radius.circular(28))),
+                  child: SizedBox(width: 56, height: 54))),
           Positioned(
-            bottom: 34,
-            left: 4,
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: Color(0xFF66BB6A), shape: BoxShape.circle),
-              child: SizedBox(width: 24, height: 24),
-            ),
-          ),
+              bottom: 34,
+              left: 4,
+              child: DecoratedBox(
+                  decoration: BoxDecoration(color: Color(0xFF66BB6A), shape: BoxShape.circle),
+                  child: SizedBox(width: 24, height: 24))),
         ]),
       );
 
@@ -304,7 +293,6 @@ class _GameScreenState extends State<GameScreen> {
     final (p, t) = _contagem();
     final pct = !_primeiroDeslize ? 0 : ((p * 100) / t).round();
     final corTinta = CenarioTema.porCapitulo(widget.capitulo).corTintaPadrao;
-    final ativo = _ativo;
 
     return Scaffold(
       body: Stack(children: [
@@ -321,14 +309,9 @@ class _GameScreenState extends State<GameScreen> {
                 bottom: false,
                 child: Column(children: [
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back, color: Colors.white, size: 28)),
-                    Text('Cap. ${widget.capitulo} • Fase $faseAtual',
-                        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white)),
-                    IconButton(
-                        onPressed: () => _carregarFase(faseAtual),
-                        icon: const Icon(Icons.refresh, color: Colors.white, size: 28)),
+                    IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back, color: Colors.white, size: 28)),
+                    Text('Cap. ${widget.capitulo} • Fase $faseAtual', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white)),
+                    IconButton(onPressed: () => _carregarFase(faseAtual), icon: const Icon(Icons.refresh, color: Colors.white, size: 28)),
                   ]),
                   SizedBox(
                     width: 240,
@@ -343,8 +326,7 @@ class _GameScreenState extends State<GameScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text('Pintado: $pct%',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                  Text('Pintado: $pct%', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
                   Expanded(
                     child: LayoutBuilder(builder: (ctx, cns) {
                       final celula = (((cns.maxWidth - 135) / colunas) < ((cns.maxHeight - 90) / linhas)
@@ -353,118 +335,98 @@ class _GameScreenState extends State<GameScreen> {
                           .clamp(32.0, 42.0);
                       final wGrade = colunas * celula, hGrade = linhas * celula;
                       final topoY = cns.maxHeight - 10.0 - hGrade, esqX = (cns.maxWidth - wGrade) / 2;
-                      (int, int) celLocal(Offset p) =>
-                          (((p.dy - topoY) / celula).floor(), ((p.dx - esqX) / celula).floor());
-                      (int, int) celGlobal(Offset p) =>
-                          celLocal((ctx.findRenderObject() as RenderBox?)?.globalToLocal(p) ?? p);
+                      (int, int) celLocal(Offset p) => (((p.dy - topoY) / celula).floor(), ((p.dx - esqX) / celula).floor());
 
-                      return DragTarget<FerramentaBonus>(
-                        onWillAcceptWithDetails: (d) {
-                          _atualizarAlvo(d.data, celGlobal(d.offset));
-                          return true;
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapUp: (d) {
+                          if (_ferramenta != FerramentaBonus.nenhuma) {
+                            final c = celLocal(d.localPosition);
+                            _colocarBonus(c.$1, c.$2);
+                          }
                         },
-                        onMove: (d) => _atualizarAlvo(d.data, celGlobal(d.offset)),
-                        onLeave: (_) => setState(() => _alvo = null),
-                        onAcceptWithDetails: (d) => _colocarBonus(
-                            (_alvo ?? celGlobal(d.offset)).$1, (_alvo ?? celGlobal(d.offset)).$2,
-                            f: d.data),
-                        builder: (_, __, ___) => GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTapUp: (d) {
-                            if (ativo != FerramentaBonus.nenhuma) {
-                              final c = celLocal(d.localPosition);
-                              _colocarBonus(c.$1, c.$2, f: ativo);
-                            }
-                          },
-                          onPanStart: (d) {
-                            if (ativo == FerramentaBonus.nenhuma) {
-                              _inicioToque = d.localPosition;
-                              _moveu = false;
-                              return;
-                            }
-                            _atualizarAlvo(ativo, celLocal(d.localPosition));
-                          },
-                          onPanUpdate: (d) {
-                            if (ativo != FerramentaBonus.nenhuma) {
-                              _atualizarAlvo(ativo, celLocal(d.localPosition));
-                              return;
-                            }
-                            if (_moveu || _inicioToque == null) return;
-                            final delta = d.localPosition - _inicioToque!;
-                            if (delta.distance < 18) return;
-                            _moveu = true;
-                            delta.dx.abs() > delta.dy.abs()
-                                ? _deslizar(0, delta.dx > 0 ? 1 : -1)
-                                : _deslizar(delta.dy > 0 ? 1 : -1, 0);
-                          },
-                          onPanEnd: (d) {
-                            if (ativo != FerramentaBonus.nenhuma) {
-                              final c = _alvo ?? celLocal(d.localPosition);
-                              _colocarBonus(c.$1, c.$2, f: ativo);
-                              return;
-                            }
-                            _inicioToque = null;
-                            _moveu = false;
-                          },
-                          child: Stack(children: [
-                            Positioned(left: 4, bottom: 0, child: _arvore()),
-                            Positioned(right: 4, bottom: 0, child: _arvore()),
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              child: Center(
-                                child: Parede(
-                                  linhas: linhas,
-                                  colunas: colunas,
-                                  grade: grade,
-                                  pintado: pintado,
-                                  pincelLinha: pincelLinha,
-                                  pincelColuna: pincelColuna,
-                                  corTinta: corTinta,
-                                  capitulo: widget.capitulo,
-                                  tamanhoCelula: celula,
-                                ),
+                        onPanStart: (d) {
+                          if (_ferramenta != FerramentaBonus.nenhuma) {
+                            _atualizarAlvo(celLocal(d.localPosition));
+                            return;
+                          }
+                          _inicioToque = d.localPosition;
+                          _moveu = false;
+                        },
+                        onPanUpdate: (d) {
+                          if (_ferramenta != FerramentaBonus.nenhuma) {
+                            _atualizarAlvo(celLocal(d.localPosition));
+                            return;
+                          }
+                          if (_moveu || _inicioToque == null) return;
+                          final delta = d.localPosition - _inicioToque!;
+                          if (delta.distance < 18) return;
+                          _moveu = true;
+                          delta.dx.abs() > delta.dy.abs()
+                              ? _deslizar(0, delta.dx > 0 ? 1 : -1)
+                              : _deslizar(delta.dy > 0 ? 1 : -1, 0);
+                        },
+                        onPanEnd: (d) {
+                          if (_ferramenta != FerramentaBonus.nenhuma) {
+                            final c = _alvo ?? celLocal(d.localPosition);
+                            _colocarBonus(c.$1, c.$2);
+                            return;
+                          }
+                          _inicioToque = null;
+                          _moveu = false;
+                        },
+                        child: Stack(children: [
+                          Positioned(left: 4, bottom: 0, child: _arvore()),
+                          Positioned(right: 4, bottom: 0, child: _arvore()),
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: Center(
+                              child: Parede(
+                                linhas: linhas,
+                                colunas: colunas,
+                                grade: grade,
+                                pintado: pintado,
+                                pincelLinha: pincelLinha,
+                                pincelColuna: pincelColuna,
+                                corTinta: corTinta,
+                                capitulo: widget.capitulo,
+                                tamanhoCelula: celula,
                               ),
                             ),
-                            if (ativo != FerramentaBonus.nenhuma) ...[
-                              Positioned(
-                                left: esqX,
-                                top: topoY.clamp(celula * 0.72 + 16, cns.maxHeight),
-                                width: wGrade,
-                                height: hGrade,
-                                child: IgnorePointer(
-                                  child: Container(
-                                      decoration:
-                                          BoxDecoration(border: Border.all(color: const Color(0xFF16A34A), width: 2))),
-                                ),
-                              ),
-                              if (_alvo != null) ...[
-                                () {
-                                  final (r1, c1) = _alvo!;
-                                  final ok = _erroNoAlvo(ativo, r1, c1) == null;
-                                  return Positioned(
-                                    left: esqX + c1 * celula,
-                                    top: topoY + r1 * celula,
-                                    width: (ativo == FerramentaBonus.ar ? 2 : 1) * celula,
-                                    height: celula,
-                                    child: IgnorePointer(
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color: (ok ? const Color(0xFF22C55E) : const Color(0xFFEF4444))
-                                              .withValues(alpha: 0.35),
-                                          border: Border.all(
-                                              color: ok ? const Color(0xFF15803D) : const Color(0xFFB91C1C), width: 2),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
+                          ),
+                          if (_ferramenta != FerramentaBonus.nenhuma) ...[
+                            Positioned(
+                              left: esqX,
+                              top: topoY.clamp(celula * 0.72 + 16, cns.maxHeight),
+                              width: wGrade,
+                              height: hGrade,
+                              child: IgnorePointer(child: Container(decoration: BoxDecoration(border: Border.all(color: const Color(0xFF16A34A), width: 2)))),
+                            ),
+                            if (_alvo != null) ...[
+                              () {
+                                final (r1, c1) = _alvo!;
+                                final ok = _erroNoAlvo(_ferramenta, r1, c1) == null;
+                                return Positioned(
+                                  left: esqX + c1 * celula,
+                                  top: topoY + r1 * celula,
+                                  width: (_ferramenta == FerramentaBonus.ar ? 2 : 1) * celula,
+                                  height: celula,
+                                  child: IgnorePointer(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: (ok ? const Color(0xFF22C55E) : const Color(0xFFEF4444)).withValues(alpha: 0.35),
+                                        border: Border.all(color: ok ? const Color(0xFF15803D) : const Color(0xFFB91C1C), width: 2),
+                                        borderRadius: BorderRadius.circular(6),
                                       ),
                                     ),
-                                  );
-                                }(),
-                              ],
+                                  ),
+                                );
+                              }(),
                             ],
-                          ]),
-                        ),
+                          ],
+                        ]),
                       );
                     }),
                   ),
@@ -472,14 +434,14 @@ class _GameScreenState extends State<GameScreen> {
               ),
             ),
           ),
-          _rodapeRua(ativo),
+          _rodapeRua(),
         ]),
         ..._overlays(),
       ]),
     );
   }
 
-  Widget _rodapeRua(FerramentaBonus ativo) => Column(mainAxisSize: MainAxisSize.min, children: [
+  Widget _rodapeRua() => Column(mainAxisSize: MainAxisSize.min, children: [
         const ColoredBox(color: Color(0xFF9CA3AF), child: SizedBox(width: double.infinity, height: 22)),
         ColoredBox(
           color: const Color(0xFF374151),
@@ -504,7 +466,7 @@ class _GameScreenState extends State<GameScreen> {
           qtdJanela2x: _qtdJanela,
           horizontal: _horizontal,
           indiceSeta: _indiceSeta,
-          ferramenta: ativo,
+          ferramenta: _ferramenta,
           onAlternarOrientacao: () => setState(() => _horizontal = !_horizontal),
           onAlternarSeta: () => setState(() => _indiceSeta = (_indiceSeta + 1) % direcoesSeta.length),
           onSelecionarAr: () => _alternar(FerramentaBonus.ar, _qtdAr, true),
@@ -525,14 +487,6 @@ class _GameScreenState extends State<GameScreen> {
             },
             onVerVideo: _verVideo,
           ),
-          onArrastarAtualizar: (tipo, pos) {
-            final local = (context.findRenderObject() as RenderBox?)?.globalToLocal(pos) ?? pos;
-            _atualizarAlvo(tipo, (((local.dy - 120) / 38).floor(), ((local.dx - 60) / 38).floor()));
-          },
-          onArrastarSoltar: (tipo, _) {
-            if (_alvo != null) _colocarBonus(_alvo!.$1, _alvo!.$2, f: tipo);
-          },
-          onArrastarCancelar: _limparArrasto,
         ),
       ]);
 
