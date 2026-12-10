@@ -147,22 +147,14 @@ class MenuFase extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              if (ferramenta != FerramentaBonus.nenhuma) ...[
-                const Text('Toque na grade',
-                    style: TextStyle(color: Color(0xFF1F2937), fontSize: 12, fontWeight: FontWeight.w700)),
-                TextButton(
-                  onPressed: onAlternarOrientacao,
-                  child: Text(horizontal ? 'Horizontal' : 'Vertical',
-                      style: const TextStyle(color: Color(0xFF1E3A8A), fontSize: 12, fontWeight: FontWeight.bold)),
-                ),
-              ],
-              TextButton(
-                onPressed: onAlternarSeta,
-                child: Text('Seta: ${seta.rotulo}',
-                    style: const TextStyle(color: Color(0xFF0369A1), fontSize: 12, fontWeight: FontWeight.bold)),
+            if (ferramenta != FerramentaBonus.nenhuma) ...[
+              const Text(
+                'Selecionar o lugar na parede arrastando com o touch, até ficar verde',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF1F2937), fontSize: 12, fontWeight: FontWeight.w700),
               ),
-            ]),
+              const SizedBox(height: 6),
+            ],
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
               _botao('Ar ($qtdAr)', ferramenta == FerramentaBonus.ar, onSelecionarAr, custom: icAr),
               _botao('Janela ($qtdJanela2x)', ferramenta == FerramentaBonus.janela2x, onSelecionarJanela2x,
