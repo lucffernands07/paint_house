@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../services/ads.dart';
 import '../services/avisos.dart';
 import '../services/bonus_regras.dart';
 import '../services/fase_motor.dart';
@@ -88,6 +89,19 @@ class _GameScreenState extends State<GameScreen> {
     });
   }
 
+  (int, int) _contagem() {
+    int t = 0, p = 0;
+    for (int r = 0; r < linhas; r++) {
+      for (int c = 0; c < colunas; c++) {
+        if (grade[r][c] == 0) {
+          t++;
+          if (pintado[r][c]) p++;
+        }
+      }
+    }
+    return (p, t == 0 ? 1 : t);
+  }
+
   void _deslizar(int dr, int dc) {
     if (_fimFase || _seletor) return;
     final res = FaseMotor.deslizar(
@@ -121,19 +135,6 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  (int, int) _contagem() {
-    int t = 0, p = 0;
-    for (int r = 0; r < linhas; r++) {
-      for (int c = 0; c < colunas; c++) {
-        if (grade[r][c] == 0) {
-          t++;
-          if (pintado[r][c]) p++;
-        }
-      }
-    }
-    return (p, t == 0 ? 1 : t);
-  }
-
   void _colocarBonus(int r1, int c1) {
     if (_ferramenta == FerramentaBonus.nenhuma) return;
     final erro = _erroNoAlvo(_ferramenta, r1, c1);
@@ -162,11 +163,13 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Future<void> _verVideo(bool isAr) async {
-    _aviso(Avisos.exibindoVideo);
-    await Future.delayed(const Duration(seconds: 2));
-    if (!mounted) return;
+    final ok = await AdsServico.exibirVideoRecompensado(
+      context: context,
+      isAr: isAr,
+      estaMontado: () => mounted,
+    );
+    if (!ok) return;
     setState(() => isAr ? _qtdAr++ : _qtdJanela++);
-    _aviso(isAr ? Avisos.arLiberado : Avisos.janelaLiberada);
   }
 
   void _alternar(FerramentaBonus alvo, int qtd, bool isAr) {
