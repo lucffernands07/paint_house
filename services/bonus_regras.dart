@@ -1,5 +1,11 @@
 import '../widget/menu_fase.dart';
 
+class ResultadoBonus {
+  final List<List<int>> grade;
+  final Set<(int, int)> celulas;
+  const ResultadoBonus({required this.grade, required this.celulas});
+}
+
 class BonusRegras {
   static Set<(int, int)> ocupadas(FerramentaBonus f, int r1, int c1) =>
       f == FerramentaBonus.ar ? {(r1, c1), (r1, c1 + 1)} : {(r1, c1)};
@@ -44,13 +50,18 @@ class BonusRegras {
     return null;
   }
 
-  static List<List<int>> aplicarNaGrade({
-    required List<List<int>> grade,
-    required Set<(int, int)> celulas,
+  static ResultadoBonus aplicarBonus({
+    required FerramentaBonus ferramenta,
+    required int r1,
+    required int c1,
     required int codigo,
-  }) =>
-      [
-        for (int r = 0; r < grade.length; r++)
-          [for (int c = 0; c < grade[r].length; c++) celulas.contains((r, c)) ? codigo : grade[r][c]],
-      ];
+    required List<List<int>> grade,
+  }) {
+    final celulas = ocupadas(ferramenta, r1, c1);
+    final novaGrade = [
+      for (int r = 0; r < grade.length; r++)
+        [for (int c = 0; c < grade[r].length; c++) celulas.contains((r, c)) ? codigo : grade[r][c]],
+    ];
+    return ResultadoBonus(grade: novaGrade, celulas: celulas);
+  }
 }
