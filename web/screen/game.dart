@@ -1,9 +1,8 @@
-import 'dart:convert';
-import 'dart:html' as html;
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../capitulos/fase11a20.dart';
 import '../capitulos/fase1a10.dart';
+import '../services/save_local.dart';
 import '../widget/cenario.dart';
 import '../widget/menu_fase.dart';
 import '../widget/parede.dart';
@@ -18,17 +17,16 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen> {
   static const int linhas = 7, colunas = 6;
-  static const String _chaveSave = 'paint_house_save_v1';
-  final Random _rng = Random();
+  final _rng = Random();
   int faseAtual = 1, _maiorFaseLiberada = 1, _moedas = 50, _qtdAr = 1, _qtdJanela2x = 1, _indiceSeta = 0;
-  int _moedasGanhasUltimaFase = 15;
+  int _moedasGanhasUltimaFase = 15, pincelLinha = 0, pincelColuna = 0;
   late List<List<int>> grade;
   late List<List<bool>> pintado;
-  late int pincelLinha, pincelColuna;
   bool _fezPrimeiroDeslize = false, _horizontal = true, _moveuNoToque = false;
   bool _mostrandoConclusao = false, _mostrandoSeletorFases = false;
   Offset? _inicioToque;
   FerramentaBonus _ferramenta = FerramentaBonus.nenhuma;
+  (int, int)? _alvoArrasto;
   final Map<int, int> _estrelasPorFase = {};
   final Set<String> _bonusGratisUsado = {};
   final Set<(int, int)> _celulasBonus = {};
@@ -36,41 +34,25 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
-    _lerProgresso();
+    final m = SaveLocal.carregar();
+    _maiorFaseLiberada = (m['maiorFase'] as int? ?? 1).clamp(1, 28);
+    _moedas = m['moedas'] as int? ?? 50;
+    _estrelasPorFase.addAll({
+      for (final e in ((m['estrelas'] as Map<String, dynamic>?) ?? {}).entries)
+        if (int.tryParse(e.key) != null && e.value is int) int.parse(e.key): e.value as int,
+    });
+    _bonusGratisUsado.addAll(((m['bonusUsado'] as List<dynamic>?) ?? const []).map((e) => '$e'));
     _carregarFase(_maiorFaseLiberada);
   }
 
-  void _lerProgresso() {
-    try {
-      final raw = html.window.localStorage[_chaveSave];
-      if (raw == null || raw.isEmpty) return;
-      final map = jsonDecode(raw) as Map<String, dynamic>;
-      _maiorFaseLiberada = (map['maiorFase'] as int? ?? 1).clamp(1, 28);
-      _moedas = map['moedas'] as int? ?? 50;
-      _estrelasPorFase
-        ..clear()
-        ..addAll({
-          for (final e in ((map['estrelas'] as Map<String, dynamic>?) ?? {}).entries)
-            if (int.tryParse(e.key) != null && e.value is int) int.parse(e.key): e.value as int,
-        });
-      _bonusGratisUsado
-        ..clear()
-        ..addAll(((map['bonusUsado'] as List<dynamic>?) ?? const []).map((e) => e.toString()));
-    } catch (_) {}
-  }
+  void _salvar() => SaveLocal.salvar(
+        maiorFase: _maiorFaseLiberada,
+        moedas: _moedas,
+        estrelas: _estrelasPorFase,
+        bonusUsado: _bonusGratisUsado,
+      );
 
-  void _salvarProgresso() {
-    try {
-      html.window.localStorage[_chaveSave] = jsonEncode({
-        'maiorFase': _maiorFaseLiberada,
-        'moedas': _moedas,
-        'estrelas': {for (final e in _estrelasPorFase.entries) '${e.key}': e.value},
-        'bonusUsado': _bonusGratisUsado.toList(),
-      });
-    } catch (_) {}
-  }
-
-  bool _ehArCodigo(int v) => v == 5 || (v >= 50 && v <= 53);
+  bool _ehAr(int v) => v == 5 || (v >= 50 && v <= 53);
 
   List<List<int>> _mapaFase(int fase) {
     final gNum = ((fase - 1) % 10) + 1;
@@ -78,9 +60,9 @@ class _GameScreenState extends State<GameScreen> {
         ? GeradorFase11a20.obterFase(gNum, linhas: linhas, colunas: colunas)
         : GeradorFase1a10.obterFase(gNum, linhas: linhas, colunas: colunas);
     final g = List.generate(linhas, (r) => List.generate(colunas, (c) {
-      final v = (r < base.length && c < base[r].length) ? base[r][c] : 0;
-      return _ehArCodigo(v) ? 0 : v;
-    }));
+          final v = (r < base.length && c < base[r].length) ? base[r][c] : 0;
+          return _ehAr(v) ? 0 : v;
+        }));
     if (fase > 1 && fase.isEven) {
       for (int r = 0; r < linhas; r++) {
         for (int c = 0; c < colunas ~/ 2; c++) {
@@ -95,16 +77,6 @@ class _GameScreenState extends State<GameScreen> {
       if (g[er][ec] == 0) g[er][ec] = 3;
     }
     return g;
-  }
-
-  void _sortearBonusFase() {
-    _indiceSeta = direcoesSeta.length > 1
-        ? (() {
-            final i = _rng.nextInt(direcoesSeta.length);
-            return i == _indiceSeta ? (i + 1) % direcoesSeta.length : i;
-          })()
-        : 0;
-    _horizontal = true;
   }
 
   void _carregarFase(int numero) {
@@ -122,7 +94,7 @@ class _GameScreenState extends State<GameScreen> {
       faseAtual = f;
       if (f > _maiorFaseLiberada) {
         _maiorFaseLiberada = f;
-        _salvarProgresso();
+        _salvar();
       }
       grade = g;
       pintado = List.generate(linhas, (_) => List.filled(colunas, false));
@@ -130,27 +102,23 @@ class _GameScreenState extends State<GameScreen> {
       pincelColuna = ic;
       _fezPrimeiroDeslize = false;
       _ferramenta = FerramentaBonus.nenhuma;
+      _alvoArrasto = null;
       _mostrandoConclusao = false;
       _mostrandoSeletorFases = false;
       _celulasBonus.clear();
-      _sortearBonusFase();
+      _indiceSeta = direcoesSeta.length > 1
+          ? (() {
+              final i = _rng.nextInt(direcoesSeta.length);
+              return i == _indiceSeta ? (i + 1) % direcoesSeta.length : i;
+            })()
+          : 0;
+      _horizontal = true;
       _qtdAr = _bonusGratisUsado.contains('$f:ar') ? 0 : 1;
       _qtdJanela2x = _bonusGratisUsado.contains('$f:janela') ? 0 : 1;
     });
   }
 
   bool _bloqueado(int r, int c) => r < 0 || r >= linhas || c < 0 || c >= colunas || grade[r][c] != 0;
-
-  bool _encostaEmFixo(Set<(int, int)> ocupadas) {
-    for (final (r, c) in ocupadas) {
-      for (final (dr, dc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
-        final nr = r + dr, nc = c + dc;
-        if (ocupadas.contains((nr, nc)) || _celulasBonus.contains((nr, nc))) continue;
-        if (nr >= 0 && nr < linhas && nc >= 0 && nc < colunas && grade[nr][nc] != 0) return true;
-      }
-    }
-    return false;
-  }
 
   (int, int, int, int)? _arComSeta(int r, int c) {
     for (final (vDr, vDc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
@@ -159,7 +127,7 @@ class _GameScreenState extends State<GameScreen> {
       final cod = grade[arR][arC];
       if (cod < 50 || cod > 53) continue;
       final seta = direcoesSeta.firstWhere((d) => d.codigo == cod, orElse: () => direcoesSeta.first);
-      var blocos = <(int, int)>[(arR, arC)];
+      final blocos = <(int, int)>[(arR, arC)];
       for (final (bDr, bDc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
         final br = arR + bDr, bc = arC + bDc;
         if (br >= 0 && br < linhas && bc >= 0 && bc < colunas && grade[br][bc] == cod) {
@@ -227,7 +195,7 @@ class _GameScreenState extends State<GameScreen> {
       _moedasGanhasUltimaFase = 15;
       _estrelasPorFase[faseAtual] = 3;
       if (faseAtual < 28 && faseAtual + 1 > _maiorFaseLiberada) _maiorFaseLiberada = faseAtual + 1;
-      _salvarProgresso();
+      _salvar();
       Future.delayed(const Duration(milliseconds: 250), () {
         if (mounted) setState(() => _mostrandoConclusao = true);
       });
@@ -247,32 +215,48 @@ class _GameScreenState extends State<GameScreen> {
     return (pintadas, pintaveis == 0 ? 1 : pintaveis);
   }
 
-  void _colocarBonus(int r1, int c1) {
-    final isAr = _ferramenta == FerramentaBonus.ar;
-    final r2 = isAr && !_horizontal ? r1 + 1 : r1;
-    final c2 = isAr && _horizontal ? c1 + 1 : c1;
-    final ocupadas = isAr ? {(r1, c1), (r2, c2)} : {(r1, c1)};
+  Set<(int, int)> _ocupadas(FerramentaBonus f, int r1, int c1) =>
+      f == FerramentaBonus.ar ? {(r1, c1), (r1, c1 + 1)} : {(r1, c1)};
+
+  String? _motivoInvalido(FerramentaBonus f, int r1, int c1) {
+    final isAr = f == FerramentaBonus.ar, r2 = r1, c2 = isAr ? c1 + 1 : c1;
     if ((isAr ? _qtdAr : _qtdJanela2x) <= 0 || r1 < 0 || c1 < 0 || r2 >= linhas || c2 >= colunas) {
-      _aviso('Sem espaço livre nessa posição.');
-      return;
+      return 'Sem espaço livre nessa posição.';
     }
-    for (final (r, c) in ocupadas) {
-      if (grade[r][c] != 0 || (r == pincelLinha && c == pincelColuna)) {
-        _aviso('Escolha células livres sem o pincel.');
-        return;
+    final ocp = _ocupadas(f, r1, c1);
+    for (final (r, c) in ocp) {
+      if (grade[r][c] != 0 || (r == pincelLinha && c == pincelColuna)) return 'Escolha células livres sem o pincel.';
+    }
+    for (final (r, c) in ocp) {
+      for (final (dr, dc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
+        final nr = r + dr, nc = c + dc;
+        if (!ocp.contains((nr, nc)) && !_celulasBonus.contains((nr, nc))) {
+          if (nr >= 0 && nr < linhas && nc >= 0 && nc < colunas && grade[nr][nc] != 0) {
+            return 'Só pode encostar em outro bônus.';
+          }
+        }
       }
     }
-    if (_encostaEmFixo(ocupadas)) {
-      _aviso('Só pode encostar em outro bônus.');
+    return null;
+  }
+
+  void _colocarBonus(int r1, int c1) {
+    if (_ferramenta == FerramentaBonus.nenhuma) return;
+    final erro = _motivoInvalido(_ferramenta, r1, c1);
+    if (erro != null) {
+      _aviso(erro);
       return;
     }
+    final isAr = _ferramenta == FerramentaBonus.ar;
+    final ocp = _ocupadas(_ferramenta, r1, c1);
     final cod = isAr ? direcoesSeta[_indiceSeta % direcoesSeta.length].codigo : 2;
     setState(() {
       grade = [
-        for (int r = 0; r < linhas; r++) [for (int c = 0; c < colunas; c++) ocupadas.contains((r, c)) ? cod : grade[r][c]],
+        for (int r = 0; r < linhas; r++) [for (int c = 0; c < colunas; c++) ocp.contains((r, c)) ? cod : grade[r][c]],
       ];
-      _celulasBonus.addAll(ocupadas);
+      _celulasBonus.addAll(ocp);
       _ferramenta = FerramentaBonus.nenhuma;
+      _alvoArrasto = null;
       if (isAr) {
         _qtdAr--;
         _bonusGratisUsado.add('$faseAtual:ar');
@@ -281,7 +265,7 @@ class _GameScreenState extends State<GameScreen> {
         _bonusGratisUsado.add('$faseAtual:janela');
       }
     });
-    _salvarProgresso();
+    _salvar();
   }
 
   void _aviso(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -296,7 +280,10 @@ class _GameScreenState extends State<GameScreen> {
 
   void _alternarFerramenta(FerramentaBonus alvo, int qtd, bool isAr) {
     if (_ferramenta == alvo) {
-      setState(() => _ferramenta = FerramentaBonus.nenhuma);
+      setState(() {
+        _ferramenta = FerramentaBonus.nenhuma;
+        _alvoArrasto = null;
+      });
     } else if (qtd > 0) {
       setState(() => _ferramenta = alvo);
     } else {
@@ -339,19 +326,19 @@ class _GameScreenState extends State<GameScreen> {
           Expanded(
             child: Container(
               decoration: const BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
                     colors: [Color(0xFFBAE6FD), Color(0xFF7DD3FC), Color(0xFF38BDF8)]),
               ),
               child: SafeArea(
                 bottom: false,
                 child: Column(children: [
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    IconButton(onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back, color: Colors.white, size: 28)),
+                    IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back, color: Colors.white, size: 28)),
                     Text('Cap. ${widget.capitulo} • Fase $faseAtual',
                         style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white)),
-                    IconButton(onPressed: () => _carregarFase(faseAtual),
-                        icon: const Icon(Icons.refresh, color: Colors.white, size: 28)),
+                    IconButton(onPressed: () => _carregarFase(faseAtual), icon: const Icon(Icons.refresh, color: Colors.white, size: 28)),
                   ]),
                   SizedBox(
                     width: 240,
@@ -366,8 +353,7 @@ class _GameScreenState extends State<GameScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text('Pintado: $pct%',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                  Text('Pintado: $pct%', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
                   Expanded(
                     child: LayoutBuilder(builder: (ctx, cns) {
                       final celula = (((cns.maxWidth - 135) / colunas) < ((cns.maxHeight - 90) / linhas)
@@ -375,25 +361,33 @@ class _GameScreenState extends State<GameScreen> {
                               : ((cns.maxHeight - 90) / linhas))
                           .clamp(32.0, 42.0);
                       final wGrade = colunas * celula, hGrade = linhas * celula;
-                      final topoGradeY = cns.maxHeight - 10.0 - hGrade;
-                      final esqGradeX = (cns.maxWidth - wGrade) / 2;
+                      final topoGradeY = cns.maxHeight - 10.0 - hGrade, esqGradeX = (cns.maxWidth - wGrade) / 2;
+                      (int, int) celulaDe(Offset p) => (((p.dy - topoGradeY) / celula).floor(), ((p.dx - esqGradeX) / celula).floor());
 
                       return GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTapUp: (d) {
                           if (_ferramenta != FerramentaBonus.nenhuma) {
-                            _colocarBonus(((d.localPosition.dy - topoGradeY) / celula).floor(),
-                                ((d.localPosition.dx - esqGradeX) / celula).floor());
+                            final (r, c) = celulaDe(d.localPosition);
+                            _colocarBonus(r, c);
                           }
                         },
                         onPanStart: (d) {
                           if (_ferramenta == FerramentaBonus.nenhuma) {
                             _inicioToque = d.localPosition;
                             _moveuNoToque = false;
+                            return;
                           }
+                          final (r, c) = celulaDe(d.localPosition);
+                          setState(() => _alvoArrasto = (r >= 0 && r < linhas && c >= 0 && c < colunas) ? (r, c) : null);
                         },
                         onPanUpdate: (d) {
-                          if (_ferramenta != FerramentaBonus.nenhuma || _moveuNoToque || _inicioToque == null) return;
+                          if (_ferramenta != FerramentaBonus.nenhuma) {
+                            final (r, c) = celulaDe(d.localPosition);
+                            setState(() => _alvoArrasto = (r >= 0 && r < linhas && c >= 0 && c < colunas) ? (r, c) : null);
+                            return;
+                          }
+                          if (_moveuNoToque || _inicioToque == null) return;
                           final delta = d.localPosition - _inicioToque!;
                           if (delta.distance < 18) return;
                           _moveuNoToque = true;
@@ -401,7 +395,12 @@ class _GameScreenState extends State<GameScreen> {
                               ? _deslizar(0, delta.dx > 0 ? 1 : -1)
                               : _deslizar(delta.dy > 0 ? 1 : -1, 0);
                         },
-                        onPanEnd: (_) {
+                        onPanEnd: (d) {
+                          if (_ferramenta != FerramentaBonus.nenhuma) {
+                            final (r, c) = _alvoArrasto ?? celulaDe(d.localPosition);
+                            _colocarBonus(r, c);
+                            return;
+                          }
                           _inicioToque = null;
                           _moveuNoToque = false;
                         },
@@ -426,17 +425,38 @@ class _GameScreenState extends State<GameScreen> {
                               ),
                             ),
                           ),
-                          if (_ferramenta != FerramentaBonus.nenhuma)
+                          if (_ferramenta != FerramentaBonus.nenhuma) ...[
                             Positioned(
                               left: esqGradeX,
                               top: topoGradeY.clamp(celula * 0.72 + 16, cns.maxHeight),
                               width: wGrade,
                               height: hGrade,
                               child: IgnorePointer(
-                                child: Container(
-                                    decoration: BoxDecoration(border: Border.all(color: const Color(0xFF16A34A), width: 2))),
+                                child: Container(decoration: BoxDecoration(border: Border.all(color: const Color(0xFF16A34A), width: 2))),
                               ),
                             ),
+                            if (_alvoArrasto != null) ...[
+                              () {
+                                final (r1, c1) = _alvoArrasto!;
+                                final valida = _motivoInvalido(_ferramenta, r1, c1) == null;
+                                return Positioned(
+                                  left: esqGradeX + c1 * celula,
+                                  top: topoGradeY + r1 * celula,
+                                  width: (_ferramenta == FerramentaBonus.ar ? 2 : 1) * celula,
+                                  height: celula,
+                                  child: IgnorePointer(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: (valida ? const Color(0xFF22C55E) : const Color(0xFFEF4444)).withValues(alpha: 0.35),
+                                        border: Border.all(color: valida ? const Color(0xFF15803D) : const Color(0xFFB91C1C), width: 2),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }(),
+                            ],
+                          ],
                         ]),
                       );
                     }),
@@ -453,10 +473,13 @@ class _GameScreenState extends State<GameScreen> {
               height: 46,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: List.generate(6, (_) => DecoratedBox(
-                  decoration: BoxDecoration(color: const Color(0xFFFBBF24), borderRadius: BorderRadius.circular(3)),
-                  child: const SizedBox(width: 34, height: 6),
-                )),
+                children: List.generate(
+                  6,
+                  (_) => DecoratedBox(
+                    decoration: BoxDecoration(color: const Color(0xFFFBBF24), borderRadius: BorderRadius.circular(3)),
+                    child: const SizedBox(width: 34, height: 6),
+                  ),
+                ),
               ),
             ),
           ),
@@ -481,7 +504,7 @@ class _GameScreenState extends State<GameScreen> {
                 _moedas = s;
                 _qtdAr = a;
                 _qtdJanela2x = j;
-                _salvarProgresso();
+                _salvar();
               }),
               onVerVideo: _verVideo,
             ),
