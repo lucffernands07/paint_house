@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'screen/menu.dart';
+import 'screen/home.dart';
 
 void main() {
   runApp(const PaintHouseWebApp());
