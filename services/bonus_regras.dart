@@ -1,4 +1,5 @@
 import '../widget/menu_fase.dart';
+import 'avisos.dart';
 
 class ResultadoBonus {
   final List<List<int>> grade;
@@ -25,12 +26,12 @@ class BonusRegras {
     final isAr = ferramenta == FerramentaBonus.ar;
     final c2 = isAr ? c1 + 1 : c1;
     if (qtdDisponivel <= 0 || r1 < 0 || c1 < 0 || r1 >= linhas || c2 >= colunas) {
-      return 'Sem espaço livre nessa posição.';
+      return Avisos.semEspaco;
     }
     final ocp = ocupadas(ferramenta, r1, c1);
     for (final (r, c) in ocp) {
       if (grade[r][c] != 0 || (r == pincelLinha && c == pincelColuna)) {
-        return 'Escolha células livres sem o pincel.';
+        return Avisos.celulaOcupada;
       }
     }
     for (final (r, c) in ocp) {
@@ -43,7 +44,7 @@ class BonusRegras {
             nc >= 0 &&
             nc < colunas &&
             grade[nr][nc] != 0) {
-          return 'Só pode encostar em outro bônus.';
+          return Avisos.encostoInvalido;
         }
       }
     }
