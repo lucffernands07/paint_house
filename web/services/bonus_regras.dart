@@ -1,5 +1,24 @@
-import '../widget/menu_fase.dart';
 import 'avisos.dart';
+
+enum FerramentaBonus { nenhuma, ar, janela2x }
+
+class DirecaoSeta {
+  final int dr, dc, codigo;
+  final String rotulo;
+  const DirecaoSeta({
+    required this.dr,
+    required this.dc,
+    required this.codigo,
+    required this.rotulo,
+  });
+}
+
+const List<DirecaoSeta> direcoesSeta = [
+  DirecaoSeta(dr: 0, dc: -1, codigo: 51, rotulo: 'Esquerda'),
+  DirecaoSeta(dr: 0, dc: 1, codigo: 50, rotulo: 'Direita'),
+  DirecaoSeta(dr: -1, dc: 0, codigo: 53, rotulo: 'Cima'),
+  DirecaoSeta(dr: 1, dc: 0, codigo: 52, rotulo: 'Baixo'),
+];
 
 class ResultadoBonus {
   final List<List<int>> grade;
@@ -61,7 +80,10 @@ class BonusRegras {
     final celulas = ocupadas(ferramenta, r1, c1);
     final novaGrade = [
       for (int r = 0; r < grade.length; r++)
-        [for (int c = 0; c < grade[r].length; c++) celulas.contains((r, c)) ? codigo : grade[r][c]],
+        [
+          for (int c = 0; c < grade[r].length; c++)
+            celulas.contains((r, c)) ? codigo : grade[r][c],
+        ],
     ];
     return ResultadoBonus(grade: novaGrade, celulas: celulas);
   }
