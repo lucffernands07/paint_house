@@ -441,117 +441,123 @@ Future<void> abrirLojaMenuFase({
     context: context,
     backgroundColor: const Color(0xFF374151),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setModal) {
-        void comprarItem(ItemLojaJogo item) {
-          if (adquiridos.contains(item.id) || !LojaRegras.podeComprar(saldo, item.precoMoedas)) return;
-          saldo = LojaRegras.debitarMoedas(saldo, item.precoMoedas);
-          adquiridos.add(item.id);
-          onAtualizarEstado(saldo, qtdAr, qtdJanela2x);
-          setModal(() {});
-        }
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (ctx, setModal) {
+          void comprarItem(ItemLojaJogo item) {
+            if (adquiridos.contains(item.id) || !LojaRegras.podeComprar(saldo, item.precoMoedas)) return;
+            saldo = LojaRegras.debitarMoedas(saldo, item.precoMoedas);
+            adquiridos.add(item.id);
+            onAtualizarEstado(saldo, qtdAr, qtdJanela2x);
+            setModal(() {});
+          }
 
-        Widget cardMoeda(ItemLojaJogo item) {
-          final tem = adquiridos.contains(item.id);
-          final pode = !tem && LojaRegras.podeComprar(saldo, item.precoMoedas);
-          return DecoratedBox(
-            decoration: BoxDecoration(color: const Color(0xFF4B5563), borderRadius: BorderRadius.circular(12)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF374151),
-                    borderRadius: BorderRadius.circular(10),
+          Widget cardMoeda(ItemLojaJogo item) {
+            final tem = adquiridos.contains(item.id);
+            final pode = !tem && LojaRegras.podeComprar(saldo, item.precoMoedas);
+            return DecoratedBox(
+              decoration: BoxDecoration(color: const Color(0xFF4B5563), borderRadius: BorderRadius.circular(12)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF374151),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: iconeItem(item.tipo),
                   ),
-                  child: iconeItem(item.tipo),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    item.titulo,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      item.titulo,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+                    ),
                   ),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(
+                      '${item.precoMoedas}',
+                      style: const TextStyle(color: Color(0xFFFBBF24), fontWeight: FontWeight.w800, fontSize: 14),
+                    ),
+                    const SizedBox(width: 5),
+                    CustomPaint(size: const Size(18, 18), painter: const _MoedaFlutterPainter(tamanho: 18)),
+                  ]),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: pode ? () => comprarItem(item) : null,
+                    child: Text(tem ? LojaRegras.rotuloAdquirido : LojaRegras.rotuloComprar),
+                  ),
+                ]),
+              ),
+            );
+          }
+
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                const Text(
+                  LojaRegras.tituloLoja,
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Text(
-                    '${item.precoMoedas}',
-                    style: const TextStyle(color: Color(0xFFFBBF24), fontWeight: FontWeight.w800, fontSize: 14),
+                    '${LojaRegras.rotuloMoedas}: $saldo',
+                    style: const TextStyle(color: Color(0xFFFBBF24), fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 6),
                   CustomPaint(size: const Size(18, 18), painter: const _MoedaFlutterPainter(tamanho: 18)),
                 ]),
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  onPressed: pode ? () => comprarItem(item) : null,
-                  child: Text(tem ? LojaRegras.rotuloAdquirido : LojaRegras.rotuloComprar),
-                ),
               ]),
-            ),
-          );
-        }
-
-        return Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              const Text(LojaRegras.tituloLoja,
-                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(
-                  '${LojaRegras.rotuloMoedas}: $saldo',
-                  style: const TextStyle(color: Color(0xFFFBBF24), fontWeight: FontWeight.bold),
+              const SizedBox(height: 12),
+              ...LojaRegras.itensMoedaJogo.map((item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: cardMoeda(item),
+                  )),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E3A5F),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
                 ),
-                const SizedBox(width: 6),
-                CustomPaint(size: const Size(18, 18), painter: const _MoedaFlutterPainter(tamanho: 18)),
-              ]),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    onAbrirLojaGoogle?.call();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    child: Row(children: [
+                      const Icon(Icons.diamond_rounded, color: Color(0xFF38BDF8), size: 28),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(
+                            LojaRegras.tituloPackPremium,
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            LojaRegras.subtituloPackPremium,
+                            style: TextStyle(color: Color(0xFFBAE6FD), fontSize: 11),
+                          ),
+                        ]),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.open_in_new_rounded, color: Color(0xFF7DD3FC), size: 20),
+                    ]),
+                  ),
+                ),
+              ),
             ]),
-            const SizedBox(height: 12),
-            ...LojaRegras.itensMoedaJogo.map((item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: cardMoeda(item),
-                )),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: const Color(0xFF1E3A5F),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onAbrirLojaGoogle?.call();
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  child: Row(children: [
-                    const Icon(Icons.diamond_rounded, color: Color(0xFF38BDF8), size: 28),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(
-                          LojaRegras.tituloPackPremium,
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          LojaRegras.subtituloPackPremium,
-                          style: TextStyle(color: Color(0xFFBAE6FD), fontSize: 11),
-                        ),
-                      ]),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.open_in_new_rounded, color: Color(0xFF7DD3FC), size: 20),
-                  ]),
-                ),
-              ),
-            ),
-          ]),
-        );
-      },
-    ),
+          );
+        },
+      );
+    },
   );
+}
+
