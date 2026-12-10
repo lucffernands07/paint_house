@@ -28,7 +28,8 @@ class _GameScreenState extends State<GameScreen> {
   FerramentaBonus _ferramenta = FerramentaBonus.nenhuma;
   (int, int)? _alvo;
   final Map<int, int> _estrelas = {};
-  final Set<String> _usados = {}, _bonusGrade = {};
+  final Set<String> _usados = {};
+  final Set<(int, int)> _bonusGrade = {};
 
   @override
   void initState() {
@@ -172,7 +173,9 @@ class _GameScreenState extends State<GameScreen> {
       }
       final ar = _arVizinho(r, c);
       if (ar != null) {
-        final (sDr, sDc, fimR, fimC) = ar, sr = fimR + sDr, sc = fimC + sDc;
+        final (sDr, sDc, fimR, fimC) = ar;
+        final sr = fimR + sDr;
+        final sc = fimC + sDc;
         if (!_bloq(sr, sc) && (sr != r || sc != c)) {
           r = sr;
           c = sc;
