@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:html' as html;
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../capitulos/fase11a20.dart';
@@ -16,6 +18,7 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen> {
   static const int linhas = 7, colunas = 6;
+  static const String _chaveSave = 'paint_house_save_v1';
   final Random _rng = Random();
   int faseAtual = 1, _maiorFaseLiberada = 1, _moedas = 50, _qtdAr = 1, _qtdJanela2x = 1, _indiceSeta = 0;
   int _moedasGanhasUltimaFase = 15;
@@ -33,7 +36,38 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
-    _carregarFase(1);
+    _lerProgresso();
+    _carregarFase(_maiorFaseLiberada);
+  }
+
+  void _lerProgresso() {
+    try {
+      final raw = html.window.localStorage[_chaveSave];
+      if (raw == null || raw.isEmpty) return;
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      _maiorFaseLiberada = (map['maiorFase'] as int? ?? 1).clamp(1, 28);
+      _moedas = map['moedas'] as int? ?? 50;
+      _estrelasPorFase
+        ..clear()
+        ..addAll({
+          for (final e in ((map['estrelas'] as Map<String, dynamic>?) ?? {}).entries)
+            if (int.tryParse(e.key) != null && e.value is int) int.parse(e.key): e.value as int,
+        });
+      _bonusGratisUsado
+        ..clear()
+        ..addAll(((map['bonusUsado'] as List<dynamic>?) ?? const []).map((e) => e.toString()));
+    } catch (_) {}
+  }
+
+  void _salvarProgresso() {
+    try {
+      html.window.localStorage[_chaveSave] = jsonEncode({
+        'maiorFase': _maiorFaseLiberada,
+        'moedas': _moedas,
+        'estrelas': {for (final e in _estrelasPorFase.entries) '${e.key}': e.value},
+        'bonusUsado': _bonusGratisUsado.toList(),
+      });
+    } catch (_) {}
   }
 
   bool _ehArCodigo(int v) => v == 5 || (v >= 50 && v <= 53);
@@ -86,7 +120,10 @@ class _GameScreenState extends State<GameScreen> {
     }
     setState(() {
       faseAtual = f;
-      if (f > _maiorFaseLiberada) _maiorFaseLiberada = f;
+      if (f > _maiorFaseLiberada) {
+        _maiorFaseLiberada = f;
+        _salvarProgresso();
+      }
       grade = g;
       pintado = List.generate(linhas, (_) => List.filled(colunas, false));
       pincelLinha = ir;
@@ -190,6 +227,7 @@ class _GameScreenState extends State<GameScreen> {
       _moedasGanhasUltimaFase = 15;
       _estrelasPorFase[faseAtual] = 3;
       if (faseAtual < 28 && faseAtual + 1 > _maiorFaseLiberada) _maiorFaseLiberada = faseAtual + 1;
+      _salvarProgresso();
       Future.delayed(const Duration(milliseconds: 250), () {
         if (mounted) setState(() => _mostrandoConclusao = true);
       });
@@ -243,6 +281,7 @@ class _GameScreenState extends State<GameScreen> {
         _bonusGratisUsado.add('$faseAtual:janela');
       }
     });
+    _salvarProgresso();
   }
 
   void _aviso(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -442,6 +481,7 @@ class _GameScreenState extends State<GameScreen> {
                 _moedas = s;
                 _qtdAr = a;
                 _qtdJanela2x = j;
+                _salvarProgresso();
               }),
               onVerVideo: _verVideo,
             ),
