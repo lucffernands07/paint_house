@@ -113,8 +113,6 @@ class MenuFase extends StatelessWidget {
       onSelecionarJanela2x,
       onAbrirFases,
       onAbrirLoja;
-  final void Function(FerramentaBonus bonus, Offset globalPos)? onArrastarAtualizar, onArrastarSoltar;
-  final VoidCallback? onArrastarCancelar;
 
   const MenuFase({
     super.key,
@@ -130,9 +128,6 @@ class MenuFase extends StatelessWidget {
     required this.onSelecionarJanela2x,
     required this.onAbrirFases,
     required this.onAbrirLoja,
-    this.onArrastarAtualizar,
-    this.onArrastarSoltar,
-    this.onArrastarCancelar,
   });
 
   @override
@@ -154,7 +149,7 @@ class MenuFase extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               if (ferramenta != FerramentaBonus.nenhuma) ...[
-                const Text('Arraste ou toque',
+                const Text('Toque na grade',
                     style: TextStyle(color: Color(0xFF1F2937), fontSize: 12, fontWeight: FontWeight.w700)),
                 TextButton(
                   onPressed: onAlternarOrientacao,
@@ -169,37 +164,15 @@ class MenuFase extends StatelessWidget {
               ),
             ]),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              _bonus('Ar ($qtdAr)', ferramenta == FerramentaBonus.ar, qtdAr > 0, FerramentaBonus.ar, onSelecionarAr, icAr),
-              _bonus('Janela ($qtdJanela2x)', ferramenta == FerramentaBonus.janela2x, qtdJanela2x > 0,
-                  FerramentaBonus.janela2x, onSelecionarJanela2x, icJan),
+              _botao('Ar ($qtdAr)', ferramenta == FerramentaBonus.ar, onSelecionarAr, custom: icAr),
+              _botao('Janela ($qtdJanela2x)', ferramenta == FerramentaBonus.janela2x, onSelecionarJanela2x,
+                  custom: icJan),
               _botao('Fases', false, onAbrirFases, icone: Icons.grid_view_rounded),
               _botao('Loja ($moedas)', false, onAbrirLoja, icone: Icons.storefront),
             ]),
           ]),
         ),
       ),
-    );
-  }
-
-  Widget _bonus(String rot, bool ativo, bool pode, FerramentaBonus tipo, VoidCallback onTap, Widget ic) {
-    final b = _botao(rot, ativo, onTap, custom: ic);
-    if (!pode) return b;
-    return Draggable<FerramentaBonus>(
-      data: tipo,
-      feedback: Material(
-        color: Colors.transparent,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.9),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF0369A1), width: 2)),
-          child: Padding(padding: const EdgeInsets.all(8), child: ic),
-        ),
-      ),
-      childWhenDragging: Opacity(opacity: 0.45, child: b),
-      onDragUpdate: (d) => onArrastarAtualizar?.call(tipo, d.globalPosition),
-      onDragEnd: (d) => d.wasAccepted ? onArrastarSoltar?.call(tipo, d.offset) : onArrastarCancelar?.call(),
-      child: b,
     );
   }
 
