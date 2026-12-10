@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
 
 class Avisos {
+  static const String semEspaco = 'Sem espaço livre nessa posição.';
+  static const String celulaOcupada = 'Escolha células livres sem o pincel.';
+  static const String encostoInvalido = 'Só pode encostar em outro bônus.';
+  static const String exibindoVideo = 'Exibindo vídeo recompensado...';
+  static const String arLiberado = '+1 Ar-Condicionado liberado!';
+  static const String janelaLiberada = '+1 Janela liberada!';
+
   static void mostrar(BuildContext context, String msg) {
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
