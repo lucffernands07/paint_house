@@ -11,6 +11,7 @@ class Parede extends StatelessWidget {
   final Color corTinta;
   final int capitulo;
   final double tamanhoCelula;
+  final double velocidadePincel;
 
   const Parede({
     super.key,
@@ -23,6 +24,7 @@ class Parede extends StatelessWidget {
     this.corTinta = const Color(0xFF0099FF),
     this.capitulo = 1,
     required this.tamanhoCelula,
+    this.velocidadePincel = 1.0,
   });
 
   @override
@@ -34,6 +36,8 @@ class Parede extends StatelessWidget {
         pincelLinha < linhas &&
         pincelColuna >= 0 &&
         pincelColuna < colunas;
+    final vel = velocidadePincel.clamp(0.5, 2.0);
+    final duracao = Duration(milliseconds: (180 / vel).round());
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -77,7 +81,9 @@ class Parede extends StatelessWidget {
                 ),
               ),
               if (mostrarPincel)
-                Positioned(
+                AnimatedPositioned(
+                  duration: duracao,
+                  curve: Curves.easeOutCubic,
                   left: pincelColuna * tamanhoCelula - tamanhoCelula * 0.12,
                   top: pincelLinha * tamanhoCelula - tamanhoCelula * 0.12,
                   width: tamanhoCelula * 1.24,
@@ -450,7 +456,6 @@ class _ParedePainter extends CustomPainter {
   }
 
   void _desenharRalo(Canvas canvas, Rect rect) {
-    // Preenche o bloco inteiro sem borda branca
     final cheio = Rect.fromLTWH(rect.left, rect.top, rect.width + 0.6, rect.height + 0.6);
     canvas.drawRect(cheio, Paint()..color = const Color(0xFF8C95A0));
     final frestaPaint = Paint()..color = const Color(0xFF2F3640);
