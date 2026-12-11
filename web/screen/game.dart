@@ -4,12 +4,12 @@ import '../services/ads.dart';
 import '../services/avisos.dart';
 import '../services/bonus_regras.dart';
 import '../services/fase_motor.dart';
+import '../services/regras_lojas.dart';
 import '../services/save_local.dart';
 import '../widget/cenario.dart';
+import '../widget/header_fase.dart';
 import '../widget/menu_fase.dart';
 import '../widget/parede.dart';
-import '../services/regras_lojas.dart';
-
 
 class GameScreen extends StatefulWidget {
   final int capitulo, blocoFases;
@@ -212,12 +212,21 @@ class _GameScreenState extends State<GameScreen> {
   @override
   Widget build(BuildContext context) {
     final (p, t) = _contagem();
-    final pct = !_primeiroDeslize ? 0 : ((p * 100) / t).round();
+    final pintadasAtivas = !_primeiroDeslize ? 0 : p;
     final corTinta = CenarioTema.porCapitulo(widget.capitulo).corTintaPadrao;
 
     return Scaffold(
       body: Stack(children: [
         Column(children: [
+          HeaderFase(
+            capitulo: widget.capitulo,
+            fase: faseAtual,
+            pintadas: pintadasAtivas,
+            total: t,
+            corTinta: corTinta,
+            onVoltar: () => Navigator.pop(context),
+            onReiniciar: () => _carregarFase(faseAtual),
+          ),
           Expanded(
             child: Container(
               decoration: const BoxDecoration(
@@ -226,133 +235,107 @@ class _GameScreenState extends State<GameScreen> {
                     end: Alignment.bottomCenter,
                     colors: [Color(0xFFBAE6FD), Color(0xFF7DD3FC), Color(0xFF38BDF8)]),
               ),
-              child: SafeArea(
-                bottom: false,
-                child: Column(children: [
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back, color: Colors.white, size: 28)),
-                    Text('Cap. ${widget.capitulo} • Fase $faseAtual', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white)),
-                    IconButton(onPressed: () => _carregarFase(faseAtual), icon: const Icon(Icons.refresh, color: Colors.white, size: 28)),
-                  ]),
-                  SizedBox(
-                    width: 240,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: pct / 100,
-                        minHeight: 8,
-                        backgroundColor: Colors.white.withValues(alpha: 0.45),
-                        valueColor: AlwaysStoppedAnimation<Color>(corTinta),
+              child: LayoutBuilder(builder: (ctx, cns) {
+                final celula = (((cns.maxWidth - 135) / colunas) < ((cns.maxHeight - 90) / linhas)
+                        ? ((cns.maxWidth - 135) / colunas)
+                        : ((cns.maxHeight - 90) / linhas))
+                    .clamp(32.0, 42.0);
+                final wGrade = colunas * celula, hGrade = linhas * celula;
+                final topoY = cns.maxHeight - 10.0 - hGrade, esqX = (cns.maxWidth - wGrade) / 2;
+                (int, int) celLocal(Offset pt) => (((pt.dy - topoY) / celula).floor(), ((pt.dx - esqX) / celula).floor());
+
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (d) {
+                    if (_ferramenta != FerramentaBonus.nenhuma) {
+                      final c = celLocal(d.localPosition);
+                      _colocarBonus(c.$1, c.$2);
+                    }
+                  },
+                  onPanStart: (d) {
+                    if (_ferramenta != FerramentaBonus.nenhuma) {
+                      _atualizarAlvo(celLocal(d.localPosition));
+                      return;
+                    }
+                    _inicioToque = d.localPosition;
+                    _moveu = false;
+                  },
+                  onPanUpdate: (d) {
+                    if (_ferramenta != FerramentaBonus.nenhuma) {
+                      _atualizarAlvo(celLocal(d.localPosition));
+                      return;
+                    }
+                    if (_moveu || _inicioToque == null) return;
+                    final delta = d.localPosition - _inicioToque!;
+                    if (delta.distance < 18) return;
+                    _moveu = true;
+                    delta.dx.abs() > delta.dy.abs()
+                        ? _deslizar(0, delta.dx > 0 ? 1 : -1)
+                        : _deslizar(delta.dy > 0 ? 1 : -1, 0);
+                  },
+                  onPanEnd: (d) {
+                    if (_ferramenta != FerramentaBonus.nenhuma) {
+                      final c = _alvo ?? celLocal(d.localPosition);
+                      _colocarBonus(c.$1, c.$2);
+                      return;
+                    }
+                    _inicioToque = null;
+                    _moveu = false;
+                  },
+                  child: Stack(children: [
+                    Positioned(left: 4, bottom: 0, child: _arvore()),
+                    Positioned(right: 4, bottom: 0, child: _arvore()),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: Parede(
+                          linhas: linhas,
+                          colunas: colunas,
+                          grade: grade,
+                          pintado: pintado,
+                          pincelLinha: pincelLinha,
+                          pincelColuna: pincelColuna,
+                          corTinta: corTinta,
+                          capitulo: widget.capitulo,
+                          tamanhoCelula: celula,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text('Pintado: $pct%', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
-                  Expanded(
-                    child: LayoutBuilder(builder: (ctx, cns) {
-                      final celula = (((cns.maxWidth - 135) / colunas) < ((cns.maxHeight - 90) / linhas)
-                              ? ((cns.maxWidth - 135) / colunas)
-                              : ((cns.maxHeight - 90) / linhas))
-                          .clamp(32.0, 42.0);
-                      final wGrade = colunas * celula, hGrade = linhas * celula;
-                      final topoY = cns.maxHeight - 10.0 - hGrade, esqX = (cns.maxWidth - wGrade) / 2;
-                      (int, int) celLocal(Offset p) => (((p.dy - topoY) / celula).floor(), ((p.dx - esqX) / celula).floor());
-
-                      return GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapUp: (d) {
-                          if (_ferramenta != FerramentaBonus.nenhuma) {
-                            final c = celLocal(d.localPosition);
-                            _colocarBonus(c.$1, c.$2);
-                          }
-                        },
-                        onPanStart: (d) {
-                          if (_ferramenta != FerramentaBonus.nenhuma) {
-                            _atualizarAlvo(celLocal(d.localPosition));
-                            return;
-                          }
-                          _inicioToque = d.localPosition;
-                          _moveu = false;
-                        },
-                        onPanUpdate: (d) {
-                          if (_ferramenta != FerramentaBonus.nenhuma) {
-                            _atualizarAlvo(celLocal(d.localPosition));
-                            return;
-                          }
-                          if (_moveu || _inicioToque == null) return;
-                          final delta = d.localPosition - _inicioToque!;
-                          if (delta.distance < 18) return;
-                          _moveu = true;
-                          delta.dx.abs() > delta.dy.abs()
-                              ? _deslizar(0, delta.dx > 0 ? 1 : -1)
-                              : _deslizar(delta.dy > 0 ? 1 : -1, 0);
-                        },
-                        onPanEnd: (d) {
-                          if (_ferramenta != FerramentaBonus.nenhuma) {
-                            final c = _alvo ?? celLocal(d.localPosition);
-                            _colocarBonus(c.$1, c.$2);
-                            return;
-                          }
-                          _inicioToque = null;
-                          _moveu = false;
-                        },
-                        child: Stack(children: [
-                          Positioned(left: 4, bottom: 0, child: _arvore()),
-                          Positioned(right: 4, bottom: 0, child: _arvore()),
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            child: Center(
-                              child: Parede(
-                                linhas: linhas,
-                                colunas: colunas,
-                                grade: grade,
-                                pintado: pintado,
-                                pincelLinha: pincelLinha,
-                                pincelColuna: pincelColuna,
-                                corTinta: corTinta,
-                                capitulo: widget.capitulo,
-                                tamanhoCelula: celula,
+                    if (_ferramenta != FerramentaBonus.nenhuma) ...[
+                      Positioned(
+                        left: esqX,
+                        top: topoY.clamp(celula * 0.72 + 16, cns.maxHeight),
+                        width: wGrade,
+                        height: hGrade,
+                        child: IgnorePointer(child: Container(decoration: BoxDecoration(border: Border.all(color: const Color(0xFF16A34A), width: 2)))),
+                      ),
+                      if (_alvo != null) ...[
+                        () {
+                          final (r1, c1) = _alvo!;
+                          final ok = _erroNoAlvo(_ferramenta, r1, c1) == null;
+                          return Positioned(
+                            left: esqX + c1 * celula,
+                            top: topoY + r1 * celula,
+                            width: (_ferramenta == FerramentaBonus.ar ? 2 : 1) * celula,
+                            height: celula,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: (ok ? const Color(0xFF22C55E) : const Color(0xFFEF4444)).withValues(alpha: 0.35),
+                                  border: Border.all(color: ok ? const Color(0xFF15803D) : const Color(0xFFB91C1C), width: 2),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
                               ),
                             ),
-                          ),
-                          if (_ferramenta != FerramentaBonus.nenhuma) ...[
-                            Positioned(
-                              left: esqX,
-                              top: topoY.clamp(celula * 0.72 + 16, cns.maxHeight),
-                              width: wGrade,
-                              height: hGrade,
-                              child: IgnorePointer(child: Container(decoration: BoxDecoration(border: Border.all(color: const Color(0xFF16A34A), width: 2)))),
-                            ),
-                            if (_alvo != null) ...[
-                              () {
-                                final (r1, c1) = _alvo!;
-                                final ok = _erroNoAlvo(_ferramenta, r1, c1) == null;
-                                return Positioned(
-                                  left: esqX + c1 * celula,
-                                  top: topoY + r1 * celula,
-                                  width: (_ferramenta == FerramentaBonus.ar ? 2 : 1) * celula,
-                                  height: celula,
-                                  child: IgnorePointer(
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: (ok ? const Color(0xFF22C55E) : const Color(0xFFEF4444)).withValues(alpha: 0.35),
-                                        border: Border.all(color: ok ? const Color(0xFF15803D) : const Color(0xFFB91C1C), width: 2),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }(),
-                            ],
-                          ],
-                        ]),
-                      );
-                    }),
-                  ),
-                ]),
-              ),
+                          );
+                        }(),
+                      ],
+                    ],
+                  ]),
+                );
+              }),
             ),
           ),
           _rodapeRua(),
