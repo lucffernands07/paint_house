@@ -215,7 +215,7 @@ class MenuFase extends StatelessWidget {
             ),
             _btn('Fases', false, onAbrirFases, icone: Icons.grid_view_rounded),
             _btn(
-              '${LojaRegras.tituloLoja} ($moedas)',
+              LojaRegras.tituloLoja,
               false,
               onAbrirLoja,
               icone: Icons.storefront_rounded,
@@ -310,7 +310,6 @@ class MenuFase extends StatelessWidget {
     );
   }
 }
-
 
 class TelaConclusaoFase extends StatelessWidget {
   final int faseConcluida, estrelas, moedasGanhas, moedasTotais;
