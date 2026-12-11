@@ -24,6 +24,7 @@ class _GameScreenState extends State<GameScreen> {
   final _rng = Random();
   int faseAtual = 1, _maiorFase = 1, _moedas = 50, _qtdAr = 1, _qtdJanela = 1, _indiceSeta = 0;
   int _ganhoUltima = 15, pincelLinha = 0, pincelColuna = 0;
+  double _velocidadePincel = 1.0;
   late List<List<int>> grade;
   late List<List<bool>> pintado;
   bool _primeiroDeslize = false, _horizontal = true, _moveu = false, _fimFase = false, _seletor = false;
@@ -40,6 +41,7 @@ class _GameScreenState extends State<GameScreen> {
     final m = SaveLocal.carregar();
     _maiorFase = (m['maiorFase'] as int? ?? 1).clamp(1, 28);
     _moedas = m['moedas'] as int? ?? 50;
+    _velocidadePincel = ((m['velocidadePincel'] as num?)?.toDouble() ?? 1.0).clamp(0.5, 2.0);
     _estrelas.addAll({
       for (final e in ((m['estrelas'] as Map<String, dynamic>?) ?? {}).entries)
         if (int.tryParse(e.key) != null && e.value is int) int.parse(e.key): e.value as int,
@@ -116,6 +118,7 @@ class _GameScreenState extends State<GameScreen> {
       primeiroDeslize: _primeiroDeslize,
       dr: dr,
       dc: dc,
+      velocidadePincel: _velocidadePincel,
     );
     if (!res.andou) return;
     setState(() {
@@ -131,7 +134,7 @@ class _GameScreenState extends State<GameScreen> {
       _estrelas[faseAtual] = 3;
       if (faseAtual < 28 && faseAtual + 1 > _maiorFase) _maiorFase = faseAtual + 1;
       _salvar();
-      Future.delayed(const Duration(milliseconds: 250), () {
+      Future.delayed(Duration(milliseconds: FaseMotor.duracaoAnimacaoMs(_velocidadePincel)), () {
         if (mounted) setState(() => _fimFase = true);
       });
     }
