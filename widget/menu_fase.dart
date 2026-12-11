@@ -181,31 +181,61 @@ class MenuFase extends StatelessWidget {
         border: Border(top: BorderSide(color: Color(0xFFE5E7EB), width: 1.5)),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 12),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (ferramenta != FerramentaBonus.nenhuma) ...[
-            const Text(
-              'Selecionar o lugar na parede arrastando com o touch, até ficar verde',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFF4A2E2B), fontSize: 12, fontWeight: FontWeight.w700),
+          SizedBox(
+            height: 36,
+            child: Center(
+              child: ferramenta != FerramentaBonus.nenhuma
+                  ? const Text(
+                      'Selecionar o lugar na parede arrastando com o touch, até ficar verde',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Color(0xFF4A2E2B), fontSize: 12, fontWeight: FontWeight.w700),
+                    )
+                  : const SizedBox.shrink(),
             ),
-            const SizedBox(height: 6),
-          ],
+          ),
+          const SizedBox(height: 4),
           Row(children: [
-            _btn('Ar ($qtdAr)', ferramenta == FerramentaBonus.ar, onSelecionarAr, custom: icAr),
-            _btn('Janela ($qtdJanela2x)', ferramenta == FerramentaBonus.janela2x, onSelecionarJanela2x,
-                custom: icJan),
+            _btn(
+              'Ar',
+              ferramenta == FerramentaBonus.ar,
+              onSelecionarAr,
+              custom: icAr,
+              quantidade: qtdAr,
+            ),
+            _btn(
+              'Janela',
+              ferramenta == FerramentaBonus.janela2x,
+              onSelecionarJanela2x,
+              custom: icJan,
+              quantidade: qtdJanela2x,
+            ),
             _btn('Fases', false, onAbrirFases, icone: Icons.grid_view_rounded),
-            _btn('${LojaRegras.tituloLoja} ($moedas)', false, onAbrirLoja,
-                icone: Icons.storefront_rounded, destaque: true),
+            _btn(
+              '${LojaRegras.tituloLoja} ($moedas)',
+              false,
+              onAbrirLoja,
+              icone: Icons.storefront_rounded,
+              destaque: true,
+            ),
           ]),
         ]),
       ),
     );
   }
 
-  Widget _btn(String rot, bool ativo, VoidCallback onTap,
-      {IconData? icone, Widget? custom, bool destaque = false}) {
+  Widget _btn(
+    String rot,
+    bool ativo,
+    VoidCallback onTap, {
+    IconData? icone,
+    Widget? custom,
+    bool destaque = false,
+    int? quantidade,
+  }) {
     final fundo = destaque
         ? const Color(0xFFF59E0B)
         : ativo
@@ -245,10 +275,33 @@ class MenuFase extends StatelessWidget {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 SizedBox(height: 30, child: Center(child: custom ?? Icon(icone, color: cor, size: 26))),
                 const SizedBox(height: 4),
-                Text(rot,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: cor, fontSize: 11, fontWeight: FontWeight.w800)),
+                quantidade != null
+                    ? Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '$rot ',
+                              style: TextStyle(color: cor, fontSize: 11, fontWeight: FontWeight.w800),
+                            ),
+                            TextSpan(
+                              text: '+$quantidade',
+                              style: const TextStyle(
+                                color: Color(0xFF15803D),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    : Text(
+                        rot,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: cor, fontSize: 11, fontWeight: FontWeight.w800),
+                      ),
               ]),
             ),
           ),
@@ -257,6 +310,7 @@ class MenuFase extends StatelessWidget {
     );
   }
 }
+
 
 class TelaConclusaoFase extends StatelessWidget {
   final int faseConcluida, estrelas, moedasGanhas, moedasTotais;
