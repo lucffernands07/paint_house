@@ -19,6 +19,9 @@ class FaseMotor {
   static bool bloqueado(List<List<int>> grade, int linhas, int colunas, int r, int c) =>
       r < 0 || r >= linhas || c < 0 || c >= colunas || grade[r][c] != 0;
 
+  static int duracaoAnimacaoMs(double velocidadePincel) =>
+      (160 / velocidadePincel.clamp(0.5, 2.0)).round();
+
   static List<List<int>> montarMapa({
     required int fase,
     required int blocoFases,
@@ -101,15 +104,17 @@ class FaseMotor {
     required bool primeiroDeslize,
     required int dr,
     required int dc,
+    double velocidadePincel = 1.0,
   }) {
     final copiaPintado = [for (final l in pintado) [...l]];
     int r = linhaAtual, c = colunaAtual, dDr = dr, dDc = dc, saltos = 0;
     bool andou = false, primeiro = primeiroDeslize;
+    final limiteSaltos = velocidadePincel >= 1.5 ? 16 : 8;
     if (!primeiro && !bloqueado(grade, linhas, colunas, r, c)) {
       copiaPintado[r][c] = true;
       primeiro = true;
     }
-    while (saltos < 8) {
+    while (saltos < limiteSaltos) {
       bool moveu = false;
       while (!bloqueado(grade, linhas, colunas, r + dDr, c + dDc)) {
         r += dDr;
@@ -121,8 +126,7 @@ class FaseMotor {
       final ar = _arVizinho(grade, linhas, colunas, r, c);
       if (ar != null) {
         final (sDr, sDc, fimR, fimC) = ar;
-        final int sr = fimR + sDr;
-        final int sc = fimC + sDc;
+        final int sr = fimR + sDr, sc = fimC + sDc;
         if (!bloqueado(grade, linhas, colunas, sr, sc) && (sr != r || sc != c)) {
           r = sr;
           c = sc;
