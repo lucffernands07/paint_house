@@ -1,20 +1,6 @@
 import 'package:flutter/material.dart';
-import '../services/loja_regras.dart';
-
-enum FerramentaBonus { nenhuma, ar, janela2x }
-
-class DirecaoSeta {
-  final int dr, dc, codigo;
-  final String rotulo;
-  const DirecaoSeta({required this.dr, required this.dc, required this.codigo, required this.rotulo});
-}
-
-const List<DirecaoSeta> direcoesSeta = [
-  DirecaoSeta(dr: 0, dc: -1, codigo: 51, rotulo: 'Esquerda'),
-  DirecaoSeta(dr: 0, dc: 1, codigo: 50, rotulo: 'Direita'),
-  DirecaoSeta(dr: -1, dc: 0, codigo: 53, rotulo: 'Cima'),
-  DirecaoSeta(dr: 1, dc: 0, codigo: 52, rotulo: 'Baixo'),
-];
+import '../services/bonus_regras.dart';
+import '../services/regras_lojas.dart';
 
 Widget _estrelas(int n, {double tam = 48, double gap = 6}) => Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -22,33 +8,35 @@ Widget _estrelas(int n, {double tam = 48, double gap = 6}) => Row(
         3,
         (i) => Padding(
           padding: EdgeInsets.symmetric(horizontal: gap),
-          child: Icon(Icons.star_rounded,
-              size: tam > 30 && i == 1 ? tam * 1.25 : tam,
-              color: i < n ? const Color(0xFFFBBF24) : const Color(0xFFE5E7EB)),
+          child: Icon(
+            Icons.star_rounded,
+            size: tam > 30 && i == 1 ? tam * 1.25 : tam,
+            color: i < n ? const Color(0xFFFBBF24) : const Color(0xFFE5E7EB),
+          ),
         ),
       ),
     );
 
-class _MoedaFlutterPainter extends CustomPainter {
-  final double tamanho;
-  const _MoedaFlutterPainter({this.tamanho = 18});
+class _MoedaPainter extends CustomPainter {
+  final double tam;
+  const _MoedaPainter({this.tam = 18});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final centro = Offset(size.width / 2, size.height / 2);
-    final raio = (size.width < size.height ? size.width : size.height) / 2 - 1;
-    canvas.drawCircle(centro, raio, Paint()..color = const Color(0xFFF59E0B));
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = (size.width < size.height ? size.width : size.height) / 2 - 1;
+    canvas.drawCircle(c, r, Paint()..color = const Color(0xFFF59E0B));
     canvas.drawCircle(
-      centro,
-      raio,
+      c,
+      r,
       Paint()
         ..color = const Color(0xFFFEF08A)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6,
     );
     canvas.drawCircle(
-      centro,
-      raio * 0.65,
+      c,
+      r * 0.65,
       Paint()
         ..color = const Color(0xFFB45309)
         ..style = PaintingStyle.stroke
@@ -57,21 +45,24 @@ class _MoedaFlutterPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _MoedaFlutterPainter oldDelegate) => oldDelegate.tamanho != tamanho;
+  bool shouldRepaint(covariant _MoedaPainter old) => old.tam != tam;
 }
 
 Widget _moedaBadge(int valor, {String prefixo = ''}) => DecoratedBox(
       decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFE5E7EB))),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          CustomPaint(size: const Size(20, 20), painter: const _MoedaFlutterPainter(tamanho: 20)),
+          CustomPaint(size: const Size(20, 20), painter: const _MoedaPainter(tam: 20)),
           const SizedBox(width: 6),
-          Text('$prefixo$valor',
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF3F2E26))),
+          Text(
+            '$prefixo$valor',
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF3F2E26)),
+          ),
         ]),
       ),
     );
@@ -81,7 +72,9 @@ class _JanelaPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final full = Offset.zero & size;
     canvas.drawRRect(
-        RRect.fromRectAndRadius(full, const Radius.circular(4)), Paint()..color = const Color(0xFF2B3554));
+      RRect.fromRectAndRadius(full, const Radius.circular(4)),
+      Paint()..color = const Color(0xFF2B3554),
+    );
     final vidro = full.deflate(size.width * 0.15);
     canvas.drawRect(vidro, Paint()..color = const Color(0xFF9EC5F8));
     canvas.drawPath(
@@ -96,30 +89,38 @@ class _JanelaPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant CustomPainter old) => false;
 }
 
-class _ArComSetaPainter extends CustomPainter {
+class _ArPainter extends CustomPainter {
   final DirecaoSeta seta;
   final Color cor;
-  const _ArComSetaPainter({required this.seta, required this.cor});
+  const _ArPainter({required this.seta, required this.cor});
 
   @override
   void paint(Canvas canvas, Size size) {
     final corpo = RRect.fromRectAndRadius(
-        Rect.fromLTWH(2, size.height * 0.2, size.width - 4, size.height * 0.6), const Radius.circular(6));
+      Rect.fromLTWH(2, size.height * 0.2, size.width - 4, size.height * 0.6),
+      const Radius.circular(6),
+    );
     canvas.drawRRect(corpo, Paint()..color = Colors.white);
     canvas.drawRRect(
-        corpo,
-        Paint()
-          ..color = cor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6);
+      corpo,
+      Paint()
+        ..color = cor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
     canvas.drawCircle(
-        Offset(size.width * 0.72, size.height * 0.5), size.height * 0.2, Paint()..color = const Color(0xFF334155));
+      Offset(size.width * 0.72, size.height * 0.5),
+      size.height * 0.2,
+      Paint()..color = const Color(0xFF334155),
+    );
     canvas.drawCircle(
-        Offset(size.width * 0.72, size.height * 0.5), size.height * 0.07, Paint()..color = const Color(0xFFCBD5E1));
-
+      Offset(size.width * 0.72, size.height * 0.5),
+      size.height * 0.07,
+      Paint()..color = const Color(0xFFCBD5E1),
+    );
     final p = Paint()
       ..color = const Color(0xFF0369A1)
       ..strokeWidth = 2.2
@@ -132,7 +133,7 @@ class _ArComSetaPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _ArComSetaPainter old) => old.seta != seta || old.cor != cor;
+  bool shouldRepaint(covariant _ArPainter old) => old.seta != seta || old.cor != cor;
 }
 
 class MenuFase extends StatelessWidget {
@@ -166,60 +167,92 @@ class MenuFase extends StatelessWidget {
   Widget build(BuildContext context) {
     final seta = direcoesSeta[indiceSeta % direcoesSeta.length];
     final icAr = CustomPaint(
-        size: const Size(38, 32),
-        painter: _ArComSetaPainter(
-            seta: seta, cor: ferramenta == FerramentaBonus.ar ? const Color(0xFF0369A1) : const Color(0xFF1F2937)));
-    final icJan = CustomPaint(size: const Size(32, 32), painter: _JanelaPainter());
+      size: const Size(34, 28),
+      painter: _ArPainter(
+        seta: seta,
+        cor: ferramenta == FerramentaBonus.ar ? const Color(0xFF0369A1) : const Color(0xFF3F2E26),
+      ),
+    );
+    final icJan = CustomPaint(size: const Size(28, 28), painter: _JanelaPainter());
 
     return DecoratedBox(
       decoration: const BoxDecoration(
-          color: Color(0xFFFBBF24), border: Border(top: BorderSide(color: Color(0xFFD97706), width: 2))),
-      child: SizedBox(
-        width: double.infinity,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (ferramenta != FerramentaBonus.nenhuma) ...[
-              const Text(
-                'Selecionar o lugar na parede arrastando com o touch, até ficar verde',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF1F2937), fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-            ],
-            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              _botao('Ar ($qtdAr)', ferramenta == FerramentaBonus.ar, onSelecionarAr, custom: icAr),
-              _botao('Janela ($qtdJanela2x)', ferramenta == FerramentaBonus.janela2x, onSelecionarJanela2x,
-                  custom: icJan),
-              _botao('Fases', false, onAbrirFases, icone: Icons.grid_view_rounded),
-              _botao('${LojaRegras.tituloLoja} ($moedas)', false, onAbrirLoja, icone: Icons.storefront),
-            ]),
+        color: Color(0xFFFAF6F0),
+        border: Border(top: BorderSide(color: Color(0xFFE5E7EB), width: 1.5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (ferramenta != FerramentaBonus.nenhuma) ...[
+            const Text(
+              'Selecionar o lugar na parede arrastando com o touch, até ficar verde',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFF4A2E2B), fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+          ],
+          Row(children: [
+            _btn('Ar ($qtdAr)', ferramenta == FerramentaBonus.ar, onSelecionarAr, custom: icAr),
+            _btn('Janela ($qtdJanela2x)', ferramenta == FerramentaBonus.janela2x, onSelecionarJanela2x,
+                custom: icJan),
+            _btn('Fases', false, onAbrirFases, icone: Icons.grid_view_rounded),
+            _btn('${LojaRegras.tituloLoja} ($moedas)', false, onAbrirLoja,
+                icone: Icons.storefront_rounded, destaque: true),
           ]),
-        ),
+        ]),
       ),
     );
   }
 
-  Widget _botao(String rot, bool ativo, VoidCallback onTap, {IconData? icone, Widget? custom}) {
-    const ativa = Color(0xFF0369A1);
-    final cor = ativo ? ativa : const Color(0xFF1F2937);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
+  Widget _btn(String rot, bool ativo, VoidCallback onTap,
+      {IconData? icone, Widget? custom, bool destaque = false}) {
+    final fundo = destaque
+        ? const Color(0xFFF59E0B)
+        : ativo
+            ? const Color(0xFFE0F2FE)
+            : Colors.white;
+    final borda = destaque
+        ? const Color(0xFFB45309)
+        : ativo
+            ? const Color(0xFF0369A1)
+            : const Color(0xFFE5E7EB);
+    final sombra = destaque
+        ? const Color(0xFFB45309)
+        : ativo
+            ? const Color(0xFF0369A1)
+            : const Color(0xFFD1D5DB);
+    final cor = destaque
+        ? Colors.white
+        : ativo
+            ? const Color(0xFF0369A1)
+            : const Color(0xFF3F2E26);
+
+    return Expanded(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: ativo ? 0.55 : 0.28),
-              borderRadius: BorderRadius.circular(10),
-              border: ativo ? Border.all(color: ativa, width: 1.5) : null,
-            ),
-            child: Padding(padding: const EdgeInsets.all(6), child: custom ?? Icon(icone, color: cor, size: 30)),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: fundo,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borda, width: 1.5),
+            boxShadow: [BoxShadow(color: sombra, offset: const Offset(0, 3))],
           ),
-          const SizedBox(height: 3),
-          Text(rot, style: TextStyle(color: cor, fontSize: 12, fontWeight: FontWeight.w800)),
-        ]),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(height: 30, child: Center(child: custom ?? Icon(icone, color: cor, size: 26))),
+                const SizedBox(height: 4),
+                Text(rot,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: cor, fontSize: 11, fontWeight: FontWeight.w800)),
+              ]),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -261,7 +294,8 @@ class TelaConclusaoFase extends StatelessWidget {
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: const [BoxShadow(color: Color(0xFFB91C1C), offset: Offset(0, 5))]),
                 child: const Padding(
-                    padding: EdgeInsets.all(14), child: Icon(Icons.sentiment_satisfied_alt, color: Colors.white, size: 36)),
+                    padding: EdgeInsets.all(14),
+                    child: Icon(Icons.sentiment_satisfied_alt, color: Colors.white, size: 36)),
               ),
               const SizedBox(height: 16),
               DecoratedBox(
@@ -416,197 +450,4 @@ class TelaSelecaoFases extends StatelessWidget {
           ]),
         ),
       );
-}
-
-Future<void> abrirLojaMenuFase({
-  required BuildContext context,
-  required int moedas,
-  required int qtdAr,
-  required int qtdJanela2x,
-  required void Function(int novoSaldo, int novoAr, int novaJanela) onAtualizarEstado,
-  required Future<void> Function(bool isAr) onVerVideo,
-  VoidCallback? onAbrirLojaGoogle,
-}) {
-  int saldo = moedas;
-  final adquiridos = <String>{};
-
-  Widget iconeItem(String tipo) {
-    if (tipo == 'pincel') {
-      return const Icon(Icons.brush_rounded, color: Color(0xFF0369A1), size: 24);
-    }
-    return const Icon(Icons.yard_rounded, color: Color(0xFF15803D), size: 24);
-  }
-
-  Widget botao3d({
-    required String rotulo,
-    required Color fundo,
-    required Color sombra,
-    required Color texto,
-    required VoidCallback? onTap,
-  }) {
-    final ativo = onTap != null;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(11),
-        boxShadow: ativo ? [BoxShadow(color: sombra, offset: const Offset(0, 3))] : null,
-      ),
-      child: SizedBox(
-        height: 38,
-        child: ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: ativo ? fundo : const Color(0xFFE5E7EB),
-            foregroundColor: ativo ? texto : const Color(0xFF9CA3AF),
-            disabledBackgroundColor: const Color(0xFFE5E7EB),
-            disabledForegroundColor: const Color(0xFF9CA3AF),
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-          ),
-          onPressed: onTap,
-          child: Text(rotulo, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
-        ),
-      ),
-    );
-  }
-
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: const Color(0xFFFAF6F0),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (ctx) {
-      return StatefulBuilder(
-        builder: (ctx, setModal) {
-          void comprarItem(ItemLojaJogo item) {
-            if (adquiridos.contains(item.id) || !LojaRegras.podeComprar(saldo, item.precoMoedas)) return;
-            saldo = LojaRegras.debitarMoedas(saldo, item.precoMoedas);
-            adquiridos.add(item.id);
-            onAtualizarEstado(saldo, qtdAr, qtdJanela2x);
-            setModal(() {});
-          }
-
-          Widget cardMoeda(ItemLojaJogo item) {
-            final tem = adquiridos.contains(item.id);
-            final pode = !tem && LojaRegras.podeComprar(saldo, item.precoMoedas);
-            return DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE5E7EB), width: 1.5),
-                boxShadow: const [BoxShadow(color: Color(0xFFD1D5DB), offset: Offset(0, 3))],
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                child: Row(children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFAF6F0),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFE5E7EB)),
-                    ),
-                    child: SizedBox(width: 42, height: 42, child: Center(child: iconeItem(item.tipo))),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      item.titulo,
-                      style: const TextStyle(color: Color(0xFF3F2E26), fontWeight: FontWeight.w800, fontSize: 14),
-                    ),
-                  ),
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(
-                      '${item.precoMoedas}',
-                      style: const TextStyle(color: Color(0xFFB45309), fontWeight: FontWeight.w900, fontSize: 14),
-                    ),
-                    const SizedBox(width: 5),
-                    CustomPaint(size: const Size(18, 18), painter: const _MoedaFlutterPainter(tamanho: 18)),
-                  ]),
-                  const SizedBox(width: 10),
-                  botao3d(
-                    rotulo: tem ? LojaRegras.rotuloAdquirido : LojaRegras.rotuloComprar,
-                    fundo: tem ? const Color(0xFF22C55E) : const Color(0xFFF59E0B),
-                    sombra: tem ? const Color(0xFF15803D) : const Color(0xFFB45309),
-                    texto: Colors.white,
-                    onTap: pode ? () => comprarItem(item) : null,
-                  ),
-                ]),
-              ),
-            );
-          }
-
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                const Text(
-                  LojaRegras.tituloLoja,
-                  style: TextStyle(color: Color(0xFF4A2E2B), fontSize: 18, fontWeight: FontWeight.w900),
-                ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
-                    boxShadow: const [BoxShadow(color: Color(0xFFD1D5DB), offset: Offset(0, 2))],
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(
-                        '${LojaRegras.rotuloMoedas}: $saldo',
-                        style: const TextStyle(color: Color(0xFF3F2E26), fontWeight: FontWeight.w900, fontSize: 13),
-                      ),
-                      const SizedBox(width: 6),
-                      CustomPaint(size: const Size(18, 18), painter: const _MoedaFlutterPainter(tamanho: 18)),
-                    ]),
-                  ),
-                ),
-              ]),
-              const SizedBox(height: 12),
-              ...LojaRegras.itensMoedaJogo.map((item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: cardMoeda(item),
-                  )),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFB91C1C), width: 1.5),
-                  boxShadow: const [BoxShadow(color: Color(0xFFB91C1C), offset: Offset(0, 4))],
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    onAbrirLojaGoogle?.call();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                    child: Row(children: [
-                      const Icon(Icons.diamond_rounded, color: Colors.white, size: 28),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(
-                            LojaRegras.tituloPackPremium,
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            LojaRegras.subtituloPackPremium,
-                            style: TextStyle(color: Color(0xFFFFEDD5), fontSize: 11, fontWeight: FontWeight.w600),
-                          ),
-                        ]),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.open_in_new_rounded, color: Colors.white, size: 20),
-                    ]),
-                  ),
-                ),
-              ),
-            ]),
-          );
-        },
-      );
-    },
-  );
 }

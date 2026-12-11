@@ -1,6 +1,6 @@
 import '../capitulos/fase11a20.dart';
 import '../capitulos/fase1a10.dart';
-import '../widget/menu_fase.dart';
+import 'bonus_regras.dart';
 
 class ResultadoDeslize {
   final int linha, coluna;
@@ -64,14 +64,14 @@ class FaseMotor {
 
   static (int, int, int, int)? _arVizinho(List<List<int>> grade, int linhas, int colunas, int r, int c) {
     for (final (vDr, vDc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
-      final arR = r + vDr, arC = c + vDc;
+      final int arR = r + vDr, arC = c + vDc;
       if (arR < 0 || arR >= linhas || arC < 0 || arC >= colunas) continue;
-      final cod = grade[arR][arC];
+      final int cod = grade[arR][arC];
       if (cod < 50 || cod > 53) continue;
       final seta = direcoesSeta.firstWhere((d) => d.codigo == cod, orElse: () => direcoesSeta.first);
       final blocos = <(int, int)>[(arR, arC)];
       for (final (bDr, bDc) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
-        final br = arR + bDr, bc = arC + bDc;
+        final int br = arR + bDr, bc = arC + bDc;
         if (br >= 0 && br < linhas && bc >= 0 && bc < colunas && grade[br][bc] == cod) {
           blocos.add((br, bc));
           break;
@@ -79,7 +79,7 @@ class FaseMotor {
       }
       int endR = arR, endC = arC;
       for (final (br, bc) in blocos) {
-        final nr = br + seta.dr, nc = bc + seta.dc;
+        final int nr = br + seta.dr, nc = bc + seta.dc;
         if (nr >= 0 && nr < linhas && nc >= 0 && nc < colunas && !bloqueado(grade, linhas, colunas, nr, nc)) {
           endR = br;
           endC = bc;
@@ -121,8 +121,8 @@ class FaseMotor {
       final ar = _arVizinho(grade, linhas, colunas, r, c);
       if (ar != null) {
         final (sDr, sDc, fimR, fimC) = ar;
-        final sr = fimR + sDr;
-        final sc = fimC + sDc;
+        final int sr = fimR + sDr;
+        final int sc = fimC + sDc;
         if (!bloqueado(grade, linhas, colunas, sr, sc) && (sr != r || sc != c)) {
           r = sr;
           c = sc;
