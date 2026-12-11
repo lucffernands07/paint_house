@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/bonus_regras.dart';
-import '../services/loja_regras.dart';
+import '../services/regras_lojas.dart';
 
 Widget _estrelas(int n, {double tam = 48, double gap = 6}) => Row(
       mainAxisAlignment: MainAxisAlignment.center,
